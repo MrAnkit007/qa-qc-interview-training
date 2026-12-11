@@ -138,3 +138,17 @@ photos):
   added in the live space.
 - `npm run build` (tsc + Vite) succeeds; all 21 equip assets and the
   YouTube IDs are in the built bundle.
+
+## Sync 2026-12-12 ~00:05 AEDT — equipment photos switched to direct URLs
+
+- `src/App.tsx`: 20 of the 21 equipment photos in `EQUIP_PHOTOS` now load
+  direct from the source site (16 Wikimedia `thumb.wikimedia.org` 960px
+  thumbnails, 4 PMC `cdn.ncbi.nlm.nih.gov` figures); all 20 URLs HEAD-checked
+  (HTTP 200, image/jpeg). Texture Analyser / Gas Analyser now show the full
+  journal figures (Fig 2 / Fig 1) instead of the panel crops — stated in the
+  alt text and credit. Only the Environmental Swab Kit stays bundled
+  (`src/assets/equip-swab-kit.webp` — exists only inside the EPA PDF).
+- `DATA-PLAN.md` refreshed with the same note.
+- `npm run build` succeeds; the built bundle contains all 20 photo URLs and
+  only one equip asset (`equip-swab-kit`). Netlify redeploy from this push
+  should now succeed without any equip photo upload.
