@@ -119,3 +119,22 @@ qa-qc-static-vercel/
   dist/                 # built output (gitignored, rebuilt by Netlify)
   node_modules/         # gitignored
 ```
+
+## Sync 2026-12-11 ~23:12 AEDT — re-exported from the live space
+
+Refreshed from the current live Muse space (previously the static copy
+was from the first export, before the YouTube embeds and equipment
+photos):
+
+- `src/data.ts`, `src/App.tsx` (static conversion: SDK imports removed,
+  `FIELDS` spreads removed, `SafeAreaTopScrim` removed, top padding
+  `pt-16` → `pt-6`, bottom nav stays at `bottom-0` — the rollback state),
+  `src/SajiloVideos.tsx`, plus new `src/GeksonsVideos.tsx` and
+  `src/MkHillsVideos.tsx` (YouTube Unlisted embeds for all 8 videos).
+- 21 equipment photos bundled in `src/assets/equip-*.webp` (Reference →
+  Equipment Masterclass now 21 of 24 with a real photo).
+- `DATA-PLAN.md` refreshed. `src/api.ts` (localStorage) and
+  `src/main.tsx` (Vite entry) unchanged — no new server actions were
+  added in the live space.
+- `npm run build` (tsc + Vite) succeeds; all 21 equip assets and the
+  YouTube IDs are in the built bundle.
