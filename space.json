@@ -1,0 +1,9 @@
+{
+  "description": "A training space for QA, QC, Food Technologist and Food Safety Officer interview preparation in the food industry, with learning modules, videos, equipment guides and practice questions.",
+  "entry": "client/dist/index.html",
+  "managedCronJobs": [],
+  "name": "Food QA QC Interview Training",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "food-qa-qc-interview-training"
+}
