@@ -933,7 +933,7 @@ function LessonStepper({ lesson, index, mod, done, onToggle, bookmarks, onBookma
         )}
       </div>
 
-      <div className="sticky bottom-20 z-10 mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 shadow-lg" aria-label={`Lesson actions: ${lesson.title}`}>
+      <div className="sticky bottom-48 z-10 mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 shadow-lg" aria-label={`Lesson actions: ${lesson.title}`}>
         {!speechSupported ? (
           <p className="flex items-center gap-1.5 text-xs text-[var(--dim)]"><Volume2 size={14} /> Listening isn&rsquo;t supported in this browser — try Safari or Chrome.</p>
         ) : !isActive ? (
@@ -1277,7 +1277,7 @@ function ModuleDetail({ mod, completed, onToggle, onQuiz, bookmarks, onBookmark,
       {activeTerm && (
         <>
         <div aria-hidden="true" className="focus-dim fixed inset-0 z-20" onClick={() => setActiveTerm(null)} />
-        <div className="fixed inset-x-0 bottom-safe-offset-20 z-30 px-4" role="dialog" aria-modal="false" aria-label={`Plain-English explanation: ${activeTerm.term}`}>
+        <div className="fixed inset-x-0 bottom-safe-offset-48 z-30 px-4" role="dialog" aria-modal="false" aria-label={`Plain-English explanation: ${activeTerm.term}`}>
           <div className="mx-auto max-w-3xl rounded-2xl border-2 p-5 shadow-xl" style={{ borderColor: "var(--accent)", background: "var(--surface)" }}>
             <div className="flex items-start justify-between gap-2">
               <h3 className="font-display text-base font-bold">{activeTerm.term}{activeTerm.full && <span className="ml-2 text-xs font-semibold text-[var(--dim)]">{activeTerm.full}</span>}</h3>
@@ -1882,7 +1882,7 @@ export function App() {
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       {/* Standalone site: no Muse shell header overlays the page, so
           pt-6 is enough top clearance (the Muse build used pt-16). */}
-      <main className="mx-auto w-full max-w-3xl px-4 pb-28 pt-6 sm:px-6">
+      <main className="mx-auto w-full max-w-3xl px-4 pb-48 pt-6 sm:px-6">
         <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
           <span className="text-xs font-semibold text-[var(--dim)]" id="theme-label">Theme</span>
           <div role="group" aria-labelledby="theme-label" className="flex overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface)]">
@@ -2188,7 +2188,13 @@ export function App() {
         )}
       </main>
 
-      <nav aria-label="Main sections" className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--border)] bg-[var(--surface)] pb-safe">
+      {/* Bottom nav lifted 80px (bottom-20) above the viewport bottom:
+          Netlify's free-plan "Powered by Netlify" badge is injected at the
+          bottom-right and occupies roughly the bottom 64px of the screen.
+          The badge is NOT hidden or covered — our nav simply sits above
+          it, so no tab label is ever under the badge. pb-48 on <main>
+          keeps the last content clear of the lifted nav. */}
+      <nav aria-label="Main sections" className="fixed inset-x-0 bottom-20 z-20 border-t border-[var(--border)] bg-[var(--surface)] pb-safe">
         <div className="relative mx-auto grid max-w-3xl grid-cols-4">
           <span aria-hidden="true" className="tab-indicator absolute left-0 top-0 h-0.5 rounded-full bg-[var(--accent)]" style={{ left: `${(["today", "path", "practice", "reference"].indexOf(tab)) * (100 / 4)}%`, width: `${100 / 4}%` }} />
           {([
