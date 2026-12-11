@@ -1,0 +1,12 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# Single-page-app fallback: any path that is not a real file serves
+# index.html, so a refresh or a shared link to a deep route still loads
+# the app. (The app itself is one page with in-app tabs; this is only a
+# safety net.)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

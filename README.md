@@ -1,69 +1,75 @@
-# Food QA QC Interview Training
+# Food QA QC Interview Training — static build for Netlify
 
-A training space for QA, QC, Food Technologist and Food Safety Officer
-interview preparation in the food industry — built in Muse, exported here
-as the exact code that runs in Muse.
+Standalone static copy of the Food QA QC Interview Training space, made
+for hosting on Netlify from the private GitHub repo
+`MrAnkit007/qa-qc-interview-training`. **This folder is not the Muse
+space** (`~/workspace/ts-spaces/food-qa-qc-interview-training/`) and not
+the exact-code GitHub export (`~/workspace/qa-qc-space-github-export/`).
+It is a separate, modified copy: same content and UI, different runtime.
 
-## What it is
+## What changed vs the Muse version
 
-15 modules / 57 lessons (~1,370 minutes) covering:
+| | Muse space | This static build |
+|---|---|---|
+| Build | `@hatch/space-sdk` (Bun) | Vite 6 + React plugin + Tailwind 4 (`npm run build` → `dist/`) |
+| Server | Server actions + SQLite/Drizzle DB | **None.** Netlify serves static files only |
+| Database | SQLite in the space | **The visitor's browser — localStorage** |
+| Progress, quizzes, bookmarks, STAR notes | Saved server-side, synced across devices | Saved in `localStorage` key `fq-state-v1`, per device, per browser |
+| Top padding | `pt-16` (clearance for the Muse shell header) | `pt-6` (no shell header on a standalone site) |
+| Content | 15 modules / 57 lessons / ~1,370 min | Unchanged — same `src/data.ts`, `src/panel.ts`, tabs, videos, STAR stories |
 
-- The four roles (QA vs QC vs Food Technologist vs Food Safety Officer)
-- GMP / PRPs, HACCP, food safety management systems and Australian law
-  (FSANZ, ISO 22000, FSSC, BRCGS, SQF)
-- Microbiology, allergens, food fraud and food defence
-- A day on site for each role, audits, CAPA and recalls
-- NPD and labelling, equipment, industry playbooks (juice, bakery, dairy,
-  ready meals, produce, dry goods, confectionery, meat/seafood literacy)
-- Interview War Room: flashcards, mock-answer timer, model Q&As
-- Company deep-dives with fictional 1-year training stories and STAR
-  stories: Geksons / Jackson Nutrition (juice), Hamro Sajilo Foods
-  (dry mixes), MK Hills Food / 2tymes (bakery)
-- A Mock Interview Panel: fictional interviewers score the fictional
-  QA and QC characters and pick a best candidate per role
+Everything else is untouched: Today / Learn / Practice / Reference tabs,
+dark/light/auto theme toggle, Listen (Web Speech), videos, Mock
+Interview Panel, glossary, equipment, industry playbooks.
 
-STAR stories are tagged **Mine** (real history — safe to tell as your own
-in an interview) or **Invented** (fictional examples for learning how the
-real world works — do not tell them as your own). Fictional stories are
-labelled as training simulations, not real history.
+## The browser is the database — read this first
 
-## How to run it
+- Data lives in **localStorage**, not sessionStorage. localStorage
+  persists across sessions (close the tab, come back tomorrow, progress
+  is still there). sessionStorage would be wiped when the tab closes —
+  that is why it was **not** used.
+- One key: `fq-state-v1`. It holds completed lessons + completion dates
+  (for the streak), quiz attempts (last 60), bookmarks, and notes.
+- **Per device, per browser.** Progress made on a phone does not appear
+  on a laptop, and vice versa. Clearing site data / browser storage
+  wipes it. There is no account, no login, no sync — that is the
+  trade-off for a free static host with no server.
+- If two people open the same link, each has their own progress. Nothing
+  is shared between visitors.
 
-Requires [Bun](https://bun.sh) 1.3+.
+## Deploy on Netlify
+
+1. Push this folder's contents to the GitHub repo (private is fine).
+   Do **not** push `node_modules/` or `dist/` (both are in `.gitignore`).
+2. In Netlify: Add new site → Import an existing project → GitHub → pick the repo.
+3. Build settings (Netlify auto-detects these from `netlify.toml`, but check):
+   - Build Command: `npm run build`
+   - Publish Directory: `dist`
+   - Install Command: `npm install` (default)
+   - Root Directory: repo root (if this folder is the repo root)
+4. Deploy. The live link is the `*.netlify.app` URL Netlify gives you.
+   No environment variables are needed. No server, no database to
+   provision.
+
+`netlify.toml` in this folder pins the same settings (build command
+`npm run build`, publish directory `dist`) and adds an SPA fallback
+redirect so a refresh on any route serves `index.html`.
+
+## Run locally
 
 ```sh
-bun install
-bun run typecheck
-bun run build
+npm install
+npm run dev     # dev server, hot reload
+npm run build   # typecheck (tsc) + Vite build -> dist/
+npm run preview # serve the built dist/ locally
 ```
 
-This is a Muse TypeScript space (React client in `client/`, server actions
-in `server/src/actions.ts`, schema in `server/src/schema.ts`, Drizzle SQL
-migrations in `drizzle/`). It is designed to run inside Muse; running it
-standalone needs the Muse space runtime (`@hatch/space-sdk`, referenced
-in `package.json` as a local file dependency) and a SQLite database —
-`bun run build` alone does not publish it.
+Requires Node 18+ (tested with Node 24). No Bun, no Muse runtime.
 
-## Structure
+## What was lost vs the Muse version
 
-- `client/src/data.ts` — all module/lesson/quiz/glossary/story content
-- `client/src/App.tsx` — the app UI (Today / Learn / Practice /
-  Reference tabs)
-- `client/src/SajiloVideos.tsx` — embedded Sajilo training videos
-- `server/src/actions.ts` — progress, quiz, bookmark and note actions
-- `server/src/schema.ts` — database schema
-- `drizzle/` — SQL migrations
-- `space.json` — space metadata (slug `food-qa-qc-interview-training`)
-- `DATA-PLAN.md` — content plan and grounding notes
-
-## Notes
-
-- No setup secrets are needed. There are no API keys, tokens or
-  passwords in this repo.
-- The training videos are hosted externally (YouTube, private) and via
-  temporary file links recorded in the code — some of those links expire
-  and will need re-hosting; see `client/src/SajiloVideos.tsx` and
-  `DATA-PLAN.md`.
-- The code contains the author's real training background (MSc, QA
-  internships, research) and public contact details for the companies
-  covered. Keep this repository private.
+- **Cross-device sync** — progress is per browser, not per account.
+- **Server-side streak/progress** — the streak is computed from the
+  same completion dates, but they now live in localStorage.
+- **Nothing else.** No lesson, quiz, video, STAR story or panel content
+  was removed. See `BUILD-REPORT.md` for the verification run.
