@@ -71,6 +71,11 @@ in `package.json` as a local file dependency) and a SQLite database —
   Meera/Dev/Ishita at MK Hills), with English subtitles published;
   see `client/src/GeksonsVideos.tsx`, `client/src/SajiloVideos.tsx`
   and `client/src/MkHillsVideos.tsx`.
+- Lesson audio readings (Hannah voice, ElevenLabs Pro) live in
+  `audio/` on this branch — one MP3 per lesson, 57 files, ~98 MB
+  total. They are uploaded via the GitHub web UI (binary files, not
+  via the API), so the space's Listen button can later point at their
+  raw GitHub URLs. They are NOT in scrapling-job-feed.
 - The code contains the author's real training background (MSc, QA
   internships, research) and public contact details for the companies
   covered. Keep this repository private.
