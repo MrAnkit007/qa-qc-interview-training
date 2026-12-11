@@ -21,6 +21,10 @@ as the exact code that runs in Muse.
   (dry mixes), MK Hills Food / 2tymes (bakery)
 - A Mock Interview Panel: fictional interviewers score the fictional
   QA and QC characters and pick a best candidate per role
+- Equipment Masterclass in Reference with real photos of 21 of the 24
+  instruments (freely licensed, credited under each photo; the 3 with
+  no suitable freely licensed photo have no photo rather than a wrong
+  one) — bundled as `client/src/assets/equip-*.webp`
 
 STAR stories are tagged **Mine** (real history — safe to tell as your own
 in an interview) or **Invented** (fictional examples for learning how the
@@ -49,7 +53,9 @@ in `package.json` as a local file dependency) and a SQLite database —
 - `client/src/data.ts` — all module/lesson/quiz/glossary/story content
 - `client/src/App.tsx` — the app UI (Today / Learn / Practice /
   Reference tabs)
-- `client/src/SajiloVideos.tsx` — embedded Sajilo training videos
+- `client/src/SajiloVideos.tsx`, `client/src/GeksonsVideos.tsx`,
+  `client/src/MkHillsVideos.tsx` — embedded company training videos
+  (YouTube, Unlisted)
 - `server/src/actions.ts` — progress, quiz, bookmark and note actions
 - `server/src/schema.ts` — database schema
 - `drizzle/` — SQL migrations
@@ -60,10 +66,11 @@ in `package.json` as a local file dependency) and a SQLite database —
 
 - No setup secrets are needed. There are no API keys, tokens or
   passwords in this repo.
-- The training videos are hosted externally (YouTube, private) and via
-  temporary file links recorded in the code — some of those links expire
-  and will need re-hosting; see `client/src/SajiloVideos.tsx` and
-  `DATA-PLAN.md`.
+- The training videos are hosted on YouTube as Unlisted (all 8 story
+  videos: Maya/Rohan at Geksons, Anaya/Kabir/Tara at Sajilo,
+  Meera/Dev/Ishita at MK Hills), with English subtitles published;
+  see `client/src/GeksonsVideos.tsx`, `client/src/SajiloVideos.tsx`
+  and `client/src/MkHillsVideos.tsx`.
 - The code contains the author's real training background (MSc, QA
   internships, research) and public contact details for the companies
   covered. Keep this repository private.

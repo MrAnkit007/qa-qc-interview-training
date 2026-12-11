@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import {
 ArrowDown, BookOpen, Bookmark, BookmarkCheck, CalendarRange, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, ClipboardList,
-Film, Flame, FlaskConical, GraduationCap, Home, Library, Lightbulb, Monitor, Moon, Pause, Play, Plus, RotateCcw, Search, Sparkles, Square, Sun,
+Flame, FlaskConical, GraduationCap, Home, Library, Lightbulb, Monitor, Moon, Pause, Play, Plus, RotateCcw, Search, Sparkles, Square, Sun,
 Target, Timer, Trash2, TriangleAlert, Volume2, X,
 } from "lucide-react";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
@@ -11,9 +11,63 @@ import type { Actions } from "../../server/src/actions";
 import { api } from "./api";
 import { ANAYA_QA_STORY, CHAR_STARS, DAILY_DRILLS, DEV_QC_STORY, EQUIPMENT, GLOSSARY, GLOSSARY_B, INDUSTRIES, INDUSTRY_FLOW, INTERVIEW_QA, ISHITA_FT_STORY, KABIR_QC_STORY, LESSON_HOOK, LESSON_SIMPLE, MAYA_QA_STORY, MEERA_QA_STORY, MKHILLS_FLOW, MODULES, MODULE_FLOW, MODULE_PLAIN, ROHAN_QC_STORY, SAJILO_FLOWS, SIM_YEAR, TARA_FT_STORY, type CharStar, type FlowStep, type GlossaryEntry, type Lesson, type Module, type StoryMonth } from "./data";
 import { MOCK_PANEL, PANEL_CRITERIA, PANEL_QUESTIONS, panelTotal, type PanelCandidate, type PanelRole } from "./panel";
+import { GeksonsStoryVideoLink, GeksonsWatchStories } from "./GeksonsVideos";
 import { SajiloStoryVideoLink, SajiloWatchStories } from "./SajiloVideos";
+import { MkHillsStoryVideoLink, MkHillsWatchStories } from "./MkHillsVideos";
 import factoryLineImg from "./assets/factory-line.webp";
 import labKitImg from "./assets/lab-kit.webp";
+import equipAtpImg from "./assets/equip-atp.webp";
+import equipAutoclaveImg from "./assets/equip-autoclave.webp";
+import equipCheckweigherImg from "./assets/equip-checkweigher.webp";
+import equipCipImg from "./assets/equip-cip.webp";
+import equipElisaImg from "./assets/equip-elisa.webp";
+import equipGasAnalyserImg from "./assets/equip-gas-analyser.webp";
+import equipHtstImg from "./assets/equip-htst.webp";
+import equipIncubatorImg from "./assets/equip-incubator.webp";
+import equipMetalDetectorImg from "./assets/equip-metal-detector.webp";
+import equipMoistureImg from "./assets/equip-moisture.webp";
+import equipPhMeterImg from "./assets/equip-ph-meter.webp";
+import equipPlastersImg from "./assets/equip-plasters.webp";
+import equipProbeImg from "./assets/equip-probe.webp";
+import equipRefractometerImg from "./assets/equip-refractometer.webp";
+import equipSieveImg from "./assets/equip-sieve.webp";
+import equipSpectrophotometerImg from "./assets/equip-spectrophotometer.webp";
+import equipSwabKitImg from "./assets/equip-swab-kit.webp";
+import equipTextureAnalyserImg from "./assets/equip-texture-analyser.webp";
+import equipTitrationImg from "./assets/equip-titration.webp";
+import equipViscometerImg from "./assets/equip-viscometer.webp";
+import equipXrayImg from "./assets/equip-xray.webp";
+
+// Real photos of the instruments, freely licensed — 16 from Wikimedia
+// Commons, 5 more found beyond Commons in open-access journal figures and a
+// U.S. EPA report (each credited under its photo; full provenance in
+// DATA-PLAN.md). Keyed by equipment name; the 3 instruments with no suitable
+// freely licensed photo have no entry here and their card simply shows no
+// photo. Captions say honestly when a photo shows only part of an item
+// (e.g. the sieve, not the magnet) or comes from a different setting.
+const EQUIP_PHOTOS: Record<string, { src: string; alt: string; credit: string }> = {
+  "pH Meter": { src: equipPhMeterImg, alt: "Real photo of a benchtop pH meter with its electrode on a stand", credit: "Photo: OER CampLev, Wikimedia Commons (CC BY-SA 4.0)" },
+  "Refractometer": { src: equipRefractometerImg, alt: "Real photo of a handheld refractometer with its prism cover open", credit: "Photo: Fernando G., Wikimedia Commons (CC BY-SA 3.0)" },
+  "Titration Rig (TA)": { src: equipTitrationImg, alt: "Real photo of an automatic titrator with a beaker, electrode and titration curve on screen", credit: "Photo: Datamax, Wikimedia Commons (public domain)" },
+  "Checkweigher": { src: equipCheckweigherImg, alt: "Real photo of an in-motion checkweigher conveyor with touchscreen and reject station", credit: "Photo: Svanduzen, Wikimedia Commons (CC BY-SA 3.0)" },
+  "ATP Luminometer": { src: equipAtpImg, alt: "Real photo of two handheld ATP luminometers and a swab, one screen reading PASS 128 RLU", credit: "Photo: Frank2188, Wikimedia Commons (CC BY-SA 4.0)" },
+  "Incubator": { src: equipIncubatorImg, alt: "Real photo of a microbiology incubator with its door open, full of agar plates", credit: "Photo: Ajay Kumar Chaurasiya, Wikimedia Commons (CC BY-SA 4.0)" },
+  "Autoclave": { src: equipAutoclaveImg, alt: "Real photo of a benchtop laboratory autoclave with its round door open", credit: "Photo: Nadina Wiórkiewicz, Wikimedia Commons (CC BY-SA 3.0)" },
+  "Plate Heat Exchanger (HTST)": { src: equipHtstImg, alt: "Real photo of a dismantled plate heat exchanger — the chevron plates that swap the heat", credit: "Photo: RomanM82, Wikimedia Commons (CC BY-SA 4.0) — dismantled plate pack; in a working HTST the plates sit assembled in the frame with a holding tube" },
+  "CIP System": { src: equipCipImg, alt: "Real photo of a clean-in-place unit with tanks, pipes and a control panel", credit: "Photo: Mx. Granger, Wikimedia Commons (CC0)" },
+  "Moisture Analyser": { src: equipMoistureImg, alt: "Real photo of a halogen moisture analyser with its heater glowing", credit: "Photo: Nick Birse, Wikimedia Commons (CC licence — credit the photographer)" },
+  "Viscometer": { src: equipViscometerImg, alt: "Real photo of a Brookfield rotational viscometer on a lab bench", credit: "Photo: Samuele Madini, Wikimedia Commons (CC licence — see the file page)" },
+  "Spectrophotometer / Colorimeter": { src: equipSpectrophotometerImg, alt: "Real photo of a visible spectrophotometer on a lab bench", credit: "Photo: Confidence24, Wikimedia Commons (CC BY-SA 4.0)" },
+  "Data Logger / Probe Thermometer": { src: equipProbeImg, alt: "Real photo of a digital probe thermometer in a loaf of bread", credit: "Photo: Veganbaking.net, Wikimedia Commons (CC BY-SA 2.0)" },
+  "ELISA / Lateral Flow Kits": { src: equipElisaImg, alt: "Real photo of a 96-well ELISA plate with coloured wells", credit: "Photo: Kim.kan, Wikimedia Commons (CC BY-SA 4.0) — ELISA plate; a lateral-flow cassette is not shown" },
+  "Magnets & Sieves": { src: equipSieveImg, alt: "Real photo of flour being sieved through a metal sieve", credit: "Photo: Shixart1985, Wikimedia Commons (CC BY 2.0) — sieve in use; the magnet is not shown" },
+  "Metal-Detectable Plasters & Knife Register": { src: equipPlastersImg, alt: "Real photo of a blue metal-detectable plaster", credit: "Photo: Umkischkel, Wikimedia Commons (CC BY-SA 4.0) — blue detectable plasters; the knife register is the count system, not pictured" },
+  "Metal Detector": { src: equipMetalDetectorImg, alt: "Real photo of a stainless-steel tunnel metal detector on a food line, packaged trays on a conveyor passing through it and an operator in PPE placing trays", credit: "Photo: Payne et al., Heliyon 2023 (CC BY-NC-ND 4.0) — unmodified figure, non-commercial educational use" },
+  "X-Ray Inspection": { src: equipXrayImg, alt: "Real photo of a KSM Vision Xspect food X-ray inspection cabinet — stainless steel, with a touchscreen and conveyor", credit: "Photo: Kocon et al., Sensors 2024 (CC BY 4.0)" },
+  "Texture Analyser": { src: equipTextureAnalyserImg, alt: "Real photo, close-up of a Stable Micro Systems TA.XTplus texture analyser probe stretching melted mozzarella — the whole bench-top unit is not shown", credit: "Photo: Andrigo et al., J. Texture Studies 2025 (CC BY 4.0) — cropped to panels B+C; close-up of the probe in use, not the whole unit, from a small 330×305 px source image" },
+  "Gas Analyser (MAP)": { src: equipGasAnalyserImg, alt: "Real photo of a WITT OXYBABY 6.0 handheld MAP headspace gas analyser with needle probe, display reading 16.44% O₂ and 0.1% CO₂", credit: "Photo: Zhao et al., Insects 2025 (CC BY 4.0) — cropped to panel C" },
+  "Environmental Swab Kit": { src: equipSwabKitImg, alt: "Real photo of a sponge-stick environmental sampling kit in a sealed bag — sponge stick, specimen cup and sample labels", credit: "Photo: U.S. EPA (EPA/600/R-21/051) — non-commercial educational use; original context is emergency-response sampling, not a food factory, though the kit is the same type used in food-plant environmental monitoring" },
+};
 
 const ALL_TERMS: GlossaryEntry[] = [...GLOSSARY, ...GLOSSARY_B];
 
@@ -138,18 +192,6 @@ function VideoEmbed({ id, title }: { id: string; title: string }) {
       </div>
       <p className="bg-[var(--surface)] px-3 py-2 text-xs text-[var(--dim)]">{title}</p>
     </div>
-  );
-}
-
-// Placeholder where a story video is not ready yet. Never a dead embed, never
-// a promise of a date — just what is coming and whose story it is.
-function VideoPlaceholder({ title, note }: { title: string; note: string }) {
-  return (
-    <article className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-5">
-      <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--dim)]"><Film size={14} /> Fictional training video</p>
-      <h4 className="font-display mt-1 text-base font-bold leading-snug">Video coming — {title}</h4>
-      <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">{note}</p>
-    </article>
   );
 }
 
@@ -639,14 +681,7 @@ function FictionalStories({ completed, onToggle }: {
           <p className="mt-3 text-sm leading-relaxed"><strong>Meet Rohan:</strong> He starts in the lab, learning to calibrate a pH meter without flooding it and to slow down at the titration endpoint. By month 12 he runs a whole QC shift alone and trains the next starter. Follow his hands: every number he writes moves product forward or holds it back.</p>
         )}
       </div>
-      <div className="space-y-3">
-        <VideoPlaceholder
-          title="Maya's QA story"
-          note="Maya's explainer video (1 year as a QA at the juice plant) is made, but it is not embedded yet: the current version names the learner in its narration, subtitles and on-screen text, and videos in this space never carry a name. It will be embedded once a name-free version is rendered." />
-        <VideoPlaceholder
-          title="Rohan's QC story"
-          note="Rohan's explainer video (1 year as a QC at the juice plant) is made, but it is not embedded yet, for the same reason: the current version names the learner in its narration, subtitles and on-screen text. It will be embedded once a name-free version is rendered." />
-      </div>
+      <GeksonsStoryVideoLink personId={who} />
       {who === "maya"
         ? <StoryMonths months={MAYA_QA_STORY} prefix="maya" personName="Maya" roleLabel="QA" completed={completed} onToggle={onToggle} />
         : <StoryMonths months={ROHAN_QC_STORY} prefix="rohan" personName="Rohan" roleLabel="QC" completed={completed} onToggle={onToggle} />}
@@ -750,17 +785,7 @@ function MkHillsStories({ completed, onToggle }: {
           <p className="mt-3 text-sm leading-relaxed"><strong>Meet Ishita:</strong> she takes a new cookie concept from a one-page brief to a checkable spec — bench trials one change at a time, blind tasting panels, costing against the ₹35 price neighbourhood, shelf-life watching, scale-up, and label wording that promises only what trials proved.</p>
         )}
       </div>
-      <div className="space-y-3">
-        <VideoPlaceholder
-          title="Meera's QA story"
-          note="Meera's explainer video (1 year as a QA at the bakery) has not been made yet. The written story below is complete — the video will appear here when it is ready." />
-        <VideoPlaceholder
-          title="Dev's QC story"
-          note="Dev's explainer video (1 year as a QC at the bakery) has not been made yet. The written story below is complete — the video will appear here when it is ready." />
-        <VideoPlaceholder
-          title="Ishita's Food Technologist story"
-          note="Ishita's explainer video (1 year as a Food Technologist at the bakery) has not been made yet. The written story below is complete — the video will appear here when it is ready." />
-      </div>
+      <MkHillsStoryVideoLink personId={who} />
       {who === "meera"
         ? <StoryMonths months={MEERA_QA_STORY} prefix="mkhills-qa" personName="Meera" roleLabel="QA" completed={completed} onToggle={onToggle} moduleId="mkhills" />
         : who === "dev"
@@ -1096,7 +1121,9 @@ function ModuleDetail({ mod, completed, onToggle, onQuiz, bookmarks, onBookmark,
         <p className="mt-2 text-xs font-semibold">{doneCount}/{mod.lessons.length} lessons complete</p>
       </div>
 
+      {mod.id === "juicefactory" && <GeksonsWatchStories />}
       {mod.id === "sajilo" && <SajiloWatchStories />}
+      {mod.id === "mkhills" && <MkHillsWatchStories />}
 
       <div className="sticky top-0 z-20 -mx-4 bg-[var(--bg)] px-4 py-2 sm:-mx-6 sm:px-6" role="tablist" aria-label="Module sections">
         <div className="flex gap-2">
@@ -1507,20 +1534,23 @@ function MockInterviewPanel() {
   const winner = role ? role.candidates.find(c => c.id === role.winnerId)! : null;
   const ranked = role ? [...role.candidates].sort((a, b) => panelTotal(b) - panelTotal(a)) : [];
 
+  const scrollToPanelCard = (id: string) => {
+    window.setTimeout(() => { document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
+  };
   const pickRole = (id: "qa" | "qc") => {
-    setRoleId(id); setCandIdx(0); setQIdx(0); setShowScore(false); setShowResults(false);
+    setRoleId(id); setCandIdx(0); setQIdx(0); setShowScore(false); setShowResults(false); setBreakdownOpen(false);
   };
   const pickCandidate = (i: number) => { setCandIdx(i); setQIdx(0); setShowScore(false); setShowResults(false); };
   const nextQuestion = () => {
     if (!role || !candidate) return;
     setHeard(h => ({ ...h, [heardKey(role.id, candidate.id)]: Math.max(h[heardKey(role.id, candidate.id)] ?? 0, qIdx + 1) }));
     if (qIdx < PANEL_QUESTIONS.length - 1) setQIdx(qIdx + 1);
-    else setShowScore(true);
+    else { setShowScore(true); scrollToPanelCard("mock-panel-scorecard"); }
   };
   const nextCandidate = () => {
     if (!role) return;
     if (candIdx < role.candidates.length - 1) pickCandidate(candIdx + 1);
-    else if (allHeard) setShowResults(true);
+    else if (allHeard) { setShowResults(true); scrollToPanelCard("mock-panel-results"); }
     else { setShowScore(false); setQIdx(0); }
   };
 
@@ -1557,7 +1587,7 @@ function MockInterviewPanel() {
         </div>
       ) : showResults && winner ? (
         <div className="space-y-3">
-          <article className="anim-card rounded-2xl border-2 p-5" style={{ borderColor: "var(--accent)", background: "var(--surface)" }}>
+          <article id="mock-panel-results" className="anim-card scroll-mt-24 rounded-2xl border-2 p-5" style={{ borderColor: "var(--accent)", background: "var(--surface)" }}>
             <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--accent)]"><Sparkles size={14} /> {role.title} — final results · fictional simulated selection</p>
             <h4 className="font-display mt-1.5 text-lg font-bold leading-snug">{winner.name} is the panel&rsquo;s pick for the {role.id === "qa" ? "QA" : "QC"} role</h4>
             <p className="mono mt-1 text-sm font-bold">{panelTotal(winner)}/50</p>
@@ -1671,7 +1701,7 @@ function MockInterviewPanel() {
               </div>
             </article>
           ) : candidate ? (
-            <article className="anim-card rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <article id="mock-panel-scorecard" className="anim-card scroll-mt-24 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
               <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--accent)]"><ClipboardList size={16} /> Scorecard — {candidate.name} ({candidate.company})</p>
               <p className="mt-2 flex items-baseline gap-2"><span className="mono text-2xl font-bold">{panelTotal(candidate)}/50</span><span className="text-sm text-[var(--dim)]">across the five criteria</span></p>
               <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[var(--surface2)]"><span className="block h-full rounded-full bg-[var(--accent)]" style={{ width: `${(panelTotal(candidate) / 50) * 100}%` }} /></span>
@@ -1693,7 +1723,7 @@ function MockInterviewPanel() {
               <div className="mt-4 flex gap-2">
                 <button type="button" aria-label={`Hear ${candidate.name}'s answers again`} onClick={() => { setShowScore(false); setQIdx(0); }} className="btn-secondary flex-1">Re-hear answers</button>
                 {allHeard ? (
-                  <button type="button" aria-label="See the final results for this interview" onClick={() => setShowResults(true)} className="btn-primary flex-1">See results <ChevronRight size={16} /></button>
+                  <button type="button" aria-label="See the final results for this interview" onClick={() => { setShowResults(true); scrollToPanelCard("mock-panel-results"); }} className="btn-primary flex-1">See results <ChevronRight size={16} /></button>
                 ) : (
                   <button type="button" aria-label={candIdx < role.candidates.length - 1 ? `Next candidate: ${role.candidates[candIdx + 1]!.name}` : "Back to candidates — one candidate still to hear"} onClick={nextCandidate} className="btn-primary flex-1">
                     {candIdx < role.candidates.length - 1 ? <>Next: {role.candidates[candIdx + 1]!.name} <ChevronRight size={16} /></> : "Back to candidates"}
@@ -1997,7 +2027,7 @@ export function App() {
             <div className="space-y-6" id="ref-kit">
             <div>
               <h2 className="font-display text-2xl font-bold">Equipment Masterclass</h2>
-              <p className="mt-1 text-sm text-[var(--dim)]">24 instruments — what it does, how it works, how you check it, and the line that proves you've used one.</p>
+              <p className="mt-1 text-sm text-[var(--dim)]">24 instruments — what it does, how it works, how you check it, and the line that proves you've used one. 21 of the 24 have a real photo (freely licensed, credited under each photo); the other 3 — Water Activity Meter, Stomacher / Homogeniser and Seal Integrity Tester — have no suitable freely licensed photo, even after searching beyond Wikimedia Commons, so their cards show no photo rather than a wrong one.</p>
             </div>
             <figure>
               <img src={labKitImg} alt="Illustration of core QC lab instruments: a pH meter testing a beaker, a refractometer, sample tubes, a probe thermometer and a balance" className="w-full rounded-2xl border border-[var(--border)]" loading="lazy" />
@@ -2018,6 +2048,7 @@ export function App() {
             <div className="space-y-3">
               {equipFiltered.map(e => {
                 const bmKey = `equip:${e.name}`;
+                const photo = EQUIP_PHOTOS[e.name];
                 return (
                   <article key={e.name} className="anim-card rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
                     <div className="flex items-start justify-between gap-2">
@@ -2030,6 +2061,12 @@ export function App() {
                       </div>
                     </div>
                     <p className="mt-1 text-sm">{e.what}</p>
+                    {photo && (
+                      <figure className="mt-3">
+                        <img src={photo.src} alt={photo.alt} loading="lazy" className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface2)] object-contain" style={{ aspectRatio: "16 / 9" }} />
+                        <figcaption className="mt-1.5 text-xs text-[var(--dim)]">Real photo: {e.name} — used for {e.what.charAt(0).toLowerCase() + e.what.slice(1)}. {photo.credit}</figcaption>
+                      </figure>
+                    )}
                     <dl className="mt-2 space-y-1.5 text-sm leading-relaxed">
                       <div><dt className="inline font-semibold">How it works: </dt><dd className="inline text-[var(--dim)]">{e.principle}</dd></div>
                       <div><dt className="inline font-semibold">Used in: </dt><dd className="inline text-[var(--dim)]">{e.usedIn}</dd></div>

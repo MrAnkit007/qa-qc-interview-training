@@ -1334,18 +1334,16 @@ export const LESSON_HOOK: Record<string, string> = {
 };
 
 // ─── Sajilo story videos (Phase 2) ───────────────────────────────────────
-// Hosted MP4s with English subtitle tracks and the full narration script
-// alongside. Checked before embedding: the narration, subtitles and
-// on-screen text of all three carry no personal name — the closing states
-// the real record (two 3-month QA internships, 6 months total) without
-// naming anyone. NOTE: these file links expire 13 Dec 2026 ~21:14 AEDT —
-// re-host durably before then or the embeds will stop playing.
-export type StoryVideo = { person: string; role: string; title: string; mins: number; src: string; subsSrc: string; script: string[] };
+// Full narration scripts for the three Sajilo story videos (the players
+// themselves are the YouTube Unlisted embeds in SajiloVideos.tsx, with
+// English subtitles published on YouTube). Checked before embedding: the
+// narration, subtitles and on-screen text of all three carry no personal
+// name — the closing states the real record (two 3-month QA internships,
+// 6 months total) without naming anyone.
+export type StoryVideo = { person: string; role: string; title: string; mins: number; script: string[] };
 export const SAJILO_VIDEOS: StoryVideo[] = [
   {
     person: "Anaya", role: "QA", title: "1 Year as a QA \u2014 Anaya's story", mins: 11,
-    src: "https://muse.ai/files/1370947719434801/1376769487806342/0k22na6ghws2232xsptivqy8/anaya-qa-explainer.mp4",
-    subsSrc: "https://muse.ai/files/1370947719434801/1499833468759902/75cbh9nh8yzzqlp4us5zz0fj/anaya-qa-explainer.srt",
     script: [
       "## 1. Meet Anaya \u2014 a fictional story",
       "Hello. This is a training story. It is not real. Anaya is a fictional person, not a real person, and this is not anyone's job history.",
@@ -1395,8 +1393,6 @@ export const SAJILO_VIDEOS: StoryVideo[] = [
   },
   {
     person: "Kabir", role: "QC", title: "1 Year as a QC \u2014 Kabir's story", mins: 12,
-    src: "https://muse.ai/files/1370947719434801/1475265604740779/gcd51n0plrj38pmmzv276peb/kabir-qc-explainer.mp4",
-    subsSrc: "https://muse.ai/files/1370947719434801/1172020701856643/a72a4fci259w22dutd9g4c8g/kabir-qc-explainer.srt",
     script: [
       "## 1. Meet Kabir \u2014 a fictional story",
       "Hello. This is a training story. It is not real. Kabir is a fictional person, not a real person, and this is not anyone's job history.",
@@ -1444,8 +1440,6 @@ export const SAJILO_VIDEOS: StoryVideo[] = [
   },
   {
     person: "Tara", role: "Food Technologist", title: "1 Year as a Food Technologist \u2014 Tara's story", mins: 15,
-    src: "https://muse.ai/files/1370947719434801/2244566813161571/bmlyd6ze1x91e4tg08vxsnk5/tara-ft-explainer.mp4",
-    subsSrc: "https://muse.ai/files/1370947719434801/1556779736322054/otdevuf34fhs2ackt0nwua41/tara-ft-explainer.srt",
     script: [
       "## 1. Meet Tara \u2014 a fictional story",
       "Hello. This is a training story. It is not real. Tara is a fictional person, not a real person, and this is not anyone's job history.",
