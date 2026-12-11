@@ -16,56 +16,41 @@ import { SajiloStoryVideoLink, SajiloWatchStories } from "./SajiloVideos";
 import { MkHillsStoryVideoLink, MkHillsWatchStories } from "./MkHillsVideos";
 import factoryLineImg from "./assets/factory-line.webp";
 import labKitImg from "./assets/lab-kit.webp";
-import equipAtpImg from "./assets/equip-atp.webp";
-import equipAutoclaveImg from "./assets/equip-autoclave.webp";
-import equipCheckweigherImg from "./assets/equip-checkweigher.webp";
-import equipCipImg from "./assets/equip-cip.webp";
-import equipElisaImg from "./assets/equip-elisa.webp";
-import equipGasAnalyserImg from "./assets/equip-gas-analyser.webp";
-import equipHtstImg from "./assets/equip-htst.webp";
-import equipIncubatorImg from "./assets/equip-incubator.webp";
-import equipMetalDetectorImg from "./assets/equip-metal-detector.webp";
-import equipMoistureImg from "./assets/equip-moisture.webp";
-import equipPhMeterImg from "./assets/equip-ph-meter.webp";
-import equipPlastersImg from "./assets/equip-plasters.webp";
-import equipProbeImg from "./assets/equip-probe.webp";
-import equipRefractometerImg from "./assets/equip-refractometer.webp";
-import equipSieveImg from "./assets/equip-sieve.webp";
-import equipSpectrophotometerImg from "./assets/equip-spectrophotometer.webp";
 import equipSwabKitImg from "./assets/equip-swab-kit.webp";
-import equipTextureAnalyserImg from "./assets/equip-texture-analyser.webp";
-import equipTitrationImg from "./assets/equip-titration.webp";
-import equipViscometerImg from "./assets/equip-viscometer.webp";
-import equipXrayImg from "./assets/equip-xray.webp";
 
 // Real photos of the instruments, freely licensed — 16 from Wikimedia
 // Commons, 5 more found beyond Commons in open-access journal figures and a
 // U.S. EPA report (each credited under its photo; full provenance in
-// DATA-PLAN.md). Keyed by equipment name; the 3 instruments with no suitable
-// freely licensed photo have no entry here and their card simply shows no
-// photo. Captions say honestly when a photo shows only part of an item
-// (e.g. the sieve, not the magnet) or comes from a different setting.
+// DATA-PLAN.md). 20 of the 21 load direct from the source site (Wikimedia
+// thumbnails / PMC image CDN) so no photo file is bundled; the one exception
+// is the Environmental Swab Kit, which only exists inside an EPA PDF, so its
+// local file (equip-swab-kit.webp) is still bundled. Keyed by equipment name;
+// the 3 instruments with no suitable freely licensed photo have no entry here
+// and their card simply shows no photo. Captions say honestly when a photo
+// shows only part of an item (e.g. the sieve, not the magnet) or comes from
+// a different setting, and when a hotlinked journal figure is a multi-panel
+// figure rather than a close-up of the device.
 const EQUIP_PHOTOS: Record<string, { src: string; alt: string; credit: string }> = {
-  "pH Meter": { src: equipPhMeterImg, alt: "Real photo of a benchtop pH meter with its electrode on a stand", credit: "Photo: OER CampLev, Wikimedia Commons (CC BY-SA 4.0)" },
-  "Refractometer": { src: equipRefractometerImg, alt: "Real photo of a handheld refractometer with its prism cover open", credit: "Photo: Fernando G., Wikimedia Commons (CC BY-SA 3.0)" },
-  "Titration Rig (TA)": { src: equipTitrationImg, alt: "Real photo of an automatic titrator with a beaker, electrode and titration curve on screen", credit: "Photo: Datamax, Wikimedia Commons (public domain)" },
-  "Checkweigher": { src: equipCheckweigherImg, alt: "Real photo of an in-motion checkweigher conveyor with touchscreen and reject station", credit: "Photo: Svanduzen, Wikimedia Commons (CC BY-SA 3.0)" },
-  "ATP Luminometer": { src: equipAtpImg, alt: "Real photo of two handheld ATP luminometers and a swab, one screen reading PASS 128 RLU", credit: "Photo: Frank2188, Wikimedia Commons (CC BY-SA 4.0)" },
-  "Incubator": { src: equipIncubatorImg, alt: "Real photo of a microbiology incubator with its door open, full of agar plates", credit: "Photo: Ajay Kumar Chaurasiya, Wikimedia Commons (CC BY-SA 4.0)" },
-  "Autoclave": { src: equipAutoclaveImg, alt: "Real photo of a benchtop laboratory autoclave with its round door open", credit: "Photo: Nadina Wiórkiewicz, Wikimedia Commons (CC BY-SA 3.0)" },
-  "Plate Heat Exchanger (HTST)": { src: equipHtstImg, alt: "Real photo of a dismantled plate heat exchanger — the chevron plates that swap the heat", credit: "Photo: RomanM82, Wikimedia Commons (CC BY-SA 4.0) — dismantled plate pack; in a working HTST the plates sit assembled in the frame with a holding tube" },
-  "CIP System": { src: equipCipImg, alt: "Real photo of a clean-in-place unit with tanks, pipes and a control panel", credit: "Photo: Mx. Granger, Wikimedia Commons (CC0)" },
-  "Moisture Analyser": { src: equipMoistureImg, alt: "Real photo of a halogen moisture analyser with its heater glowing", credit: "Photo: Nick Birse, Wikimedia Commons (CC licence — credit the photographer)" },
-  "Viscometer": { src: equipViscometerImg, alt: "Real photo of a Brookfield rotational viscometer on a lab bench", credit: "Photo: Samuele Madini, Wikimedia Commons (CC licence — see the file page)" },
-  "Spectrophotometer / Colorimeter": { src: equipSpectrophotometerImg, alt: "Real photo of a visible spectrophotometer on a lab bench", credit: "Photo: Confidence24, Wikimedia Commons (CC BY-SA 4.0)" },
-  "Data Logger / Probe Thermometer": { src: equipProbeImg, alt: "Real photo of a digital probe thermometer in a loaf of bread", credit: "Photo: Veganbaking.net, Wikimedia Commons (CC BY-SA 2.0)" },
-  "ELISA / Lateral Flow Kits": { src: equipElisaImg, alt: "Real photo of a 96-well ELISA plate with coloured wells", credit: "Photo: Kim.kan, Wikimedia Commons (CC BY-SA 4.0) — ELISA plate; a lateral-flow cassette is not shown" },
-  "Magnets & Sieves": { src: equipSieveImg, alt: "Real photo of flour being sieved through a metal sieve", credit: "Photo: Shixart1985, Wikimedia Commons (CC BY 2.0) — sieve in use; the magnet is not shown" },
-  "Metal-Detectable Plasters & Knife Register": { src: equipPlastersImg, alt: "Real photo of a blue metal-detectable plaster", credit: "Photo: Umkischkel, Wikimedia Commons (CC BY-SA 4.0) — blue detectable plasters; the knife register is the count system, not pictured" },
-  "Metal Detector": { src: equipMetalDetectorImg, alt: "Real photo of a stainless-steel tunnel metal detector on a food line, packaged trays on a conveyor passing through it and an operator in PPE placing trays", credit: "Photo: Payne et al., Heliyon 2023 (CC BY-NC-ND 4.0) — unmodified figure, non-commercial educational use" },
-  "X-Ray Inspection": { src: equipXrayImg, alt: "Real photo of a KSM Vision Xspect food X-ray inspection cabinet — stainless steel, with a touchscreen and conveyor", credit: "Photo: Kocon et al., Sensors 2024 (CC BY 4.0)" },
-  "Texture Analyser": { src: equipTextureAnalyserImg, alt: "Real photo, close-up of a Stable Micro Systems TA.XTplus texture analyser probe stretching melted mozzarella — the whole bench-top unit is not shown", credit: "Photo: Andrigo et al., J. Texture Studies 2025 (CC BY 4.0) — cropped to panels B+C; close-up of the probe in use, not the whole unit, from a small 330×305 px source image" },
-  "Gas Analyser (MAP)": { src: equipGasAnalyserImg, alt: "Real photo of a WITT OXYBABY 6.0 handheld MAP headspace gas analyser with needle probe, display reading 16.44% O₂ and 0.1% CO₂", credit: "Photo: Zhao et al., Insects 2025 (CC BY 4.0) — cropped to panel C" },
+  "pH Meter": { src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/PH-Meter_METTLER_TOLEDO_FiveEasy.jpg/960px-PH-Meter_METTLER_TOLEDO_FiveEasy.jpg", alt: "Real photo of a benchtop pH meter with its electrode on a stand", credit: "Photo: OER CampLev, Wikimedia Commons (CC BY-SA 4.0)" },
+  "Refractometer": { src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/Refractometer.jpg/960px-Refractometer.jpg", alt: "Real photo of a handheld refractometer with its prism cover open", credit: "Photo: Fernando G., Wikimedia Commons (CC BY-SA 3.0)" },
+  "Titration Rig (TA)": { src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/Titrator_Metrohm_Titrando.jpg/960px-Titrator_Metrohm_Titrando.jpg", alt: "Real photo of an automatic titrator with a beaker, electrode and titration curve on screen", credit: "Photo: Datamax, Wikimedia Commons (public domain)" },
+  "Checkweigher": { src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/AP_Dataweigh_3_bed_checkweigher_with_touchscreen_reject_and_accumulation_station.jpg/960px-AP_Dataweigh_3_bed_checkweigher_with_touchscreen_reject_and_accumulation_station.jpg", alt: "Real photo of an in-motion checkweigher conveyor with touchscreen and reject station", credit: "Photo: Svanduzen, Wikimedia Commons (CC BY-SA 3.0)" },
+  "ATP Luminometer": { src: "https://upload.wikimedia.org/wikipedia/commons/0/02/ATP-m%C3%A4tare.jpg", alt: "Real photo of two handheld ATP luminometers and a swab, one screen reading PASS 128 RLU", credit: "Photo: Frank2188, Wikimedia Commons (CC BY-SA 4.0)" },
+  "Incubator": { src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/CO2_Incubator_in_Microbiology.jpg/960px-CO2_Incubator_in_Microbiology.jpg", alt: "Real photo of a microbiology incubator with its door open, full of agar plates", credit: "Photo: Ajay Kumar Chaurasiya, Wikimedia Commons (CC BY-SA 4.0)" },
+  "Autoclave": { src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/Laboratory_autoclave.jpg/960px-Laboratory_autoclave.jpg", alt: "Real photo of a benchtop laboratory autoclave with its round door open", credit: "Photo: Nadina Wiórkiewicz, Wikimedia Commons (CC BY-SA 3.0)" },
+  "Plate Heat Exchanger (HTST)": { src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Plate_heat_exchanger_-_dismantled_pic01.jpg/960px-Plate_heat_exchanger_-_dismantled_pic01.jpg", alt: "Real photo of a dismantled plate heat exchanger — the chevron plates that swap the heat", credit: "Photo: RomanM82, Wikimedia Commons (CC BY-SA 4.0) — dismantled plate pack; in a working HTST the plates sit assembled in the frame with a holding tube" },
+  "CIP System": { src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Clean-In-Place_Unit_at_the_World_of_Coca-Cola.jpg/960px-Clean-In-Place_Unit_at_the_World_of_Coca-Cola.jpg", alt: "Real photo of a clean-in-place unit with tanks, pipes and a control panel", credit: "Photo: Mx. Granger, Wikimedia Commons (CC0)" },
+  "Moisture Analyser": { src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Mettler_Toledo_HR73_Halogen_Moisture_Analyzer.jpg/960px-Mettler_Toledo_HR73_Halogen_Moisture_Analyzer.jpg", alt: "Real photo of a halogen moisture analyser with its heater glowing", credit: "Photo: Nick Birse, Wikimedia Commons (CC licence — credit the photographer)" },
+  "Viscometer": { src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/Viscometer_Brookfield.jpg/960px-Viscometer_Brookfield.jpg", alt: "Real photo of a Brookfield rotational viscometer on a lab bench", credit: "Photo: Samuele Madini, Wikimedia Commons (CC licence — see the file page)" },
+  "Spectrophotometer / Colorimeter": { src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/721D_visible_spectrophotometer.jpg/960px-721D_visible_spectrophotometer.jpg", alt: "Real photo of a visible spectrophotometer on a lab bench", credit: "Photo: Confidence24, Wikimedia Commons (CC BY-SA 4.0)" },
+  "Data Logger / Probe Thermometer": { src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Digital_thermometer_in_vegan_bread_%285024088168%29.jpg/960px-Digital_thermometer_in_vegan_bread_%285024088168%29.jpg", alt: "Real photo of a digital probe thermometer in a loaf of bread", credit: "Photo: Veganbaking.net, Wikimedia Commons (CC BY-SA 2.0)" },
+  "ELISA / Lateral Flow Kits": { src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/ELISA_Plate_image.jpg/960px-ELISA_Plate_image.jpg", alt: "Real photo of a 96-well ELISA plate with coloured wells", credit: "Photo: Kim.kan, Wikimedia Commons (CC BY-SA 4.0) — ELISA plate; a lateral-flow cassette is not shown" },
+  "Magnets & Sieves": { src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/A_woman_sieving_corn_flour_in_a_metal_sieve.jpg/960px-A_woman_sieving_corn_flour_in_a_metal_sieve.jpg", alt: "Real photo of flour being sieved through a metal sieve", credit: "Photo: Shixart1985, Wikimedia Commons (CC BY 2.0) — sieve in use; the magnet is not shown" },
+  "Metal-Detectable Plasters & Knife Register": { src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Detektierbares_blaues_Pflaster_Ansicht.jpg/960px-Detektierbares_blaues_Pflaster_Ansicht.jpg", alt: "Real photo of a blue metal-detectable plaster", credit: "Photo: Umkischkel, Wikimedia Commons (CC BY-SA 4.0) — blue detectable plasters; the knife register is the count system, not pictured" },
+  "Metal Detector": { src: "https://cdn.ncbi.nlm.nih.gov/pmc/blobs/e3fe/10558841/9173a50c3840/gr3.jpg", alt: "Real photo of a stainless-steel tunnel metal detector on a food line, packaged trays on a conveyor passing through it and an operator in PPE placing trays", credit: "Photo: Payne et al., Heliyon 2023 (CC BY-NC-ND 4.0) — unmodified figure, non-commercial educational use" },
+  "X-Ray Inspection": { src: "https://cdn.ncbi.nlm.nih.gov/pmc/blobs/9e6e/10781384/b4deca115956/sensors-24-00161-g006.jpg", alt: "Real photo of a KSM Vision Xspect food X-ray inspection cabinet — stainless steel, with a touchscreen and conveyor", credit: "Photo: Kocon et al., Sensors 2024 (CC BY 4.0)" },
+  "Texture Analyser": { src: "https://cdn.ncbi.nlm.nih.gov/pmc/blobs/6220/11876942/aabb8b2ca330/JTXS-56-e70012-g008.jpg", alt: "Figure from a cheese-stretch study: panels B+C show a Stable Micro Systems TA.XTplus texture analyser probe stretching melted mozzarella — a close-up of the probe in use, not the whole bench-top unit", credit: "Photo: Andrigo et al., J. Texture Studies 2025 (CC BY 4.0) — full Figure 2; the analyser in use is in panels B+C" },
+  "Gas Analyser (MAP)": { src: "https://cdn.ncbi.nlm.nih.gov/pmc/blobs/cd07/12386293/959467c16bf6/insects-16-00825-g001.jpg", alt: "Figure from a MAP study: panel C shows a WITT OXYBABY 6.0 handheld MAP headspace gas analyser with needle probe, display reading 16.44% O₂ and 0.1% CO₂", credit: "Photo: Zhao et al., Insects 2025 (CC BY 4.0) — full Figure 1; the analyser is panel C" },
   "Environmental Swab Kit": { src: equipSwabKitImg, alt: "Real photo of a sponge-stick environmental sampling kit in a sealed bag — sponge stick, specimen cup and sample labels", credit: "Photo: U.S. EPA (EPA/600/R-21/051) — non-commercial educational use; original context is emergency-response sampling, not a food factory, though the kit is the same type used in food-plant environmental monitoring" },
 };
 
