@@ -39,8 +39,11 @@ Interview Panel, glossary, equipment, industry playbooks.
 
 ## Deploy on Netlify
 
-1. Push this folder's contents to the GitHub repo (private is fine).
-   Do **not** push `node_modules/` or `dist/` (both are in `.gitignore`).
+[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/MrAnkit007/qa-qc-interview-training)
+
+Click the button above, connect GitHub, and import the repo. **Important: before deploying, switch the branch to `netlify-static`** — the button imports the repo's default branch (`main`), which holds the Muse space code and will not build on Netlify. The static build lives on `netlify-static`.
+
+Or deploy manually:
 2. In Netlify: Add new site → Import an existing project → GitHub → pick the repo.
 3. Build settings (Netlify auto-detects these from `netlify.toml`, but check):
    - Build Command: `npm run build`
