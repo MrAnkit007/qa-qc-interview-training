@@ -79,3 +79,21 @@ in `package.json` as a local file dependency) and a SQLite database —
 - The code contains the author's real training background (MSc, QA
   internships, research) and public contact details for the companies
   covered. Keep this repository private.
+
+## Food Science Hub (Training + Jobs + LinkedIn)
+
+This repo also hosts the shared hub for Ankit and Priya — see
+[README-HUB.md](README-HUB.md) for the full guide.
+
+- `job-applications/` — sanitised basis code of the Job Applications
+  Muse space (placeholders instead of personal profile details)
+- `linkedin/people.json` — 454 people to connect with
+  (name, company, title, LinkedIn URL only — no email addresses)
+- `jobs-data/companies.json` — 139 target companies with veg labels
+- Branch `netlify-static` — the integrated phone app with Training,
+  Jobs and LinkedIn tabs (daily LinkedIn connect queue: 10/15/20 a day),
+  deployed on Netlify
+
+This repository is public, so hub content is sanitised: no personal
+contact details, scraped emails, keys, tokens or databases. Keep it
+that way.

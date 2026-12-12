@@ -1,0 +1,320 @@
+/**
+ * Food Science Hub - Google Sheets sync endpoint.
+ *
+ * Reads and writes ONLY the whitelisted fields below. Columns that are not
+ * listed here are never read and never returned, so extra private columns
+ * in this workbook stay private. Do not add fields to the whitelist
+ * without thinking about who can call this web app.
+ *
+ * Setup: see README.md in this folder. The PIN lives in Script Properties
+ * (Project Settings > Script Properties > PIN), never in this code.
+ */
+
+var PROGRESS_HEADERS = [
+  'LinkedIn URL', 'Name', 'Company', 'Title', 'Wave', 'Priority',
+  'Ankit status', 'Ankit date', 'Priya status', 'Priya date', 'Notes'
+];
+
+var JOBS_HEADERS = [
+  'Title', 'Company', 'Location', 'Link', 'Veg label',
+  'Ankit status', 'Priya status', 'Date added', 'Notes'
+];
+
+// Whitelist: output field -> accepted header names (lowercase).
+var PERSON_FIELDS = {
+  name: ['name'],
+  company: ['company'],
+  title: ['title', 'job title'],
+  linkedinUrl: ['linkedin url', 'linkedin', 'url'],
+  wave: ['wave'],
+  priority: ['priority'],
+  ankitStatus: ['ankit status'],
+  ankitDate: ['ankit date'],
+  priyaStatus: ['priya status'],
+  priyaDate: ['priya date']
+};
+
+var JOB_FIELDS = {
+  title: ['title', 'job title'],
+  company: ['company'],
+  location: ['location'],
+  link: ['link', 'url', 'job link'],
+  vegLabel: ['veg label', 'veg'],
+  ankitStatus: ['ankit status'],
+  priyaStatus: ['priya status'],
+  dateAdded: ['date added'],
+  notes: ['notes']
+};
+
+/* ---------------- entry points ---------------- */
+
+function doGet(e) {
+  try {
+    var people = readPeople_();
+    var jobs = readJobs_();
+    return jsonOut_({
+      ok: true,
+      people: people,
+      jobs: jobs,
+      updatedAt: new Date().toISOString()
+    });
+  } catch (err) {
+    return jsonOut_({ ok: false, error: String(err && err.message || err) });
+  }
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+    var body = {};
+    try {
+      body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    } catch (parseErr) {
+      return jsonOut_({ ok: false, error: 'bad json' });
+    }
+
+    var expectedPin = PropertiesService.getScriptProperties().getProperty('PIN');
+    if (!expectedPin || String(body.pin || '') !== String(expectedPin)) {
+      return jsonOut_({ ok: false, error: 'unauthorised' });
+    }
+
+    if (body.action === 'progress') return jsonOut_(handleProgress_(body));
+    if (body.action === 'jobStatus') return jsonOut_(handleJobStatus_(body));
+    if (body.action === 'addJob') return jsonOut_(handleAddJob_(body));
+    return jsonOut_({ ok: false, error: 'unknown action' });
+  } catch (err) {
+    return jsonOut_({ ok: false, error: String(err && err.message || err) });
+  } finally {
+    try { lock.releaseLock(); } catch (ignored) {}
+  }
+}
+
+/* ---------------- reads ---------------- */
+
+function readPeople_() {
+  var progress = sheetByName_('Progress');
+  if (progress && progress.getLastRow() > 1) {
+    return readWhitelisted_(progress, PERSON_FIELDS, 'linkedinUrl');
+  }
+  // Fallback: identity fields only from the People tab, statuses blank.
+  var peopleSheet = sheetByName_('People');
+  if (!peopleSheet || peopleSheet.getLastRow() < 2) return [];
+  var identityOnly = {
+    name: PERSON_FIELDS.name,
+    company: PERSON_FIELDS.company,
+    title: PERSON_FIELDS.title,
+    linkedinUrl: PERSON_FIELDS.linkedinUrl,
+    wave: PERSON_FIELDS.wave,
+    priority: PERSON_FIELDS.priority
+  };
+  return readWhitelisted_(peopleSheet, identityOnly, 'linkedinUrl').map(function (p) {
+    p.ankitStatus = ''; p.ankitDate = '';
+    p.priyaStatus = ''; p.priyaDate = '';
+    if (p.wave === undefined) p.wave = '';
+    if (p.priority === undefined) p.priority = '';
+    return p;
+  });
+}
+
+function readJobs_() {
+  var jobsSheet = sheetByName_('Jobs');
+  if (!jobsSheet || jobsSheet.getLastRow() < 2) return [];
+  return readWhitelisted_(jobsSheet, JOB_FIELDS, 'link');
+}
+
+/**
+ * Reads a sheet by header name and returns one object per data row,
+ * containing only the whitelisted fields. Other columns are not touched.
+ */
+function readWhitelisted_(sheet, fieldSpec, keyField) {
+  var lastRow = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
+  if (lastRow < 2 || lastCol < 1) return [];
+  var map = headerMap_(sheet);
+  var colFor = {};
+  Object.keys(fieldSpec).forEach(function (field) {
+    colFor[field] = -1;
+    for (var i = 0; i < fieldSpec[field].length; i++) {
+      if (map[fieldSpec[field][i]] !== undefined) {
+        colFor[field] = map[fieldSpec[field][i]];
+        break;
+      }
+    }
+  });
+  var values = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
+  var out = [];
+  values.forEach(function (row) {
+    var obj = {};
+    Object.keys(fieldSpec).forEach(function (field) {
+      var c = colFor[field];
+      obj[field] = c >= 0 ? cellToString_(row[c]) : '';
+    });
+    if (obj[keyField] || obj.name || obj.title) out.push(obj);
+  });
+  return out;
+}
+
+/* ---------------- writes ---------------- */
+
+function handleProgress_(body) {
+  var person = normalisePerson_(body.person);
+  if (!person) return { ok: false, error: 'unknown person' };
+  var url = String(body.linkedinUrl || '').trim();
+  if (!url) return { ok: false, error: 'missing linkedinUrl' };
+
+  var sheet = ensureSheet_('Progress', PROGRESS_HEADERS);
+  var map = headerMap_(sheet);
+  var urlCol = map['linkedin url'];
+  var rowNum = findRow_(sheet, urlCol, url);
+  if (rowNum === -1) {
+    var newRow = blankRow_(sheet.getLastColumn());
+    setCell_(newRow, map, 'linkedin url', url);
+    setCell_(newRow, map, 'name', body.name || '');
+    setCell_(newRow, map, 'company', body.company || '');
+    setCell_(newRow, map, 'title', body.title || '');
+    setCell_(newRow, map, 'wave', body.wave || '');
+    setCell_(newRow, map, 'priority', body.priority || '');
+    sheet.appendRow(newRow);
+    rowNum = sheet.getLastRow();
+  }
+  var date = String(body.date || today_());
+  sheet.getRange(rowNum, map[person + ' status'] + 1).setValue(String(body.status || ''));
+  sheet.getRange(rowNum, map[person + ' date'] + 1).setValue(date);
+  return { ok: true, action: 'progress', row: rowNum };
+}
+
+function handleJobStatus_(body) {
+  var person = normalisePerson_(body.person);
+  if (!person) return { ok: false, error: 'unknown person' };
+  var job = body.job || {};
+  var link = String(body.link || job.link || '').trim();
+  if (!link) return { ok: false, error: 'missing link' };
+
+  var sheet = ensureSheet_('Jobs', JOBS_HEADERS);
+  var map = headerMap_(sheet);
+  var rowNum = findRow_(sheet, map['link'], link);
+  if (rowNum === -1) {
+    rowNum = appendJobRow_(sheet, map, {
+      title: body.title || job.title || '',
+      company: body.company || job.company || '',
+      location: body.location || job.location || '',
+      link: link,
+      vegLabel: body.vegLabel || job.vegLabel || '',
+      dateAdded: body.dateAdded || job.dateAdded || today_(),
+      notes: body.notes || job.notes || ''
+    });
+  }
+  sheet.getRange(rowNum, map[person + ' status'] + 1).setValue(String(body.status || ''));
+  return { ok: true, action: 'jobStatus', row: rowNum };
+}
+
+function handleAddJob_(body) {
+  var job = body.job || {};
+  var link = String(job.link || '').trim();
+  var sheet = ensureSheet_('Jobs', JOBS_HEADERS);
+  var map = headerMap_(sheet);
+  if (link && findRow_(sheet, map['link'], link) !== -1) {
+    return { ok: true, action: 'addJob', duplicate: true };
+  }
+  var rowNum = appendJobRow_(sheet, map, {
+    title: job.title || '',
+    company: job.company || '',
+    location: job.location || '',
+    link: link,
+    vegLabel: job.vegLabel || '',
+    dateAdded: job.dateAdded || today_(),
+    notes: job.notes || ''
+  });
+  return { ok: true, action: 'addJob', row: rowNum };
+}
+
+function appendJobRow_(sheet, map, job) {
+  var row = blankRow_(sheet.getLastColumn());
+  setCell_(row, map, 'title', job.title);
+  setCell_(row, map, 'company', job.company);
+  setCell_(row, map, 'location', job.location);
+  setCell_(row, map, 'link', job.link);
+  setCell_(row, map, 'veg label', job.vegLabel);
+  setCell_(row, map, 'date added', job.dateAdded);
+  setCell_(row, map, 'notes', job.notes);
+  sheet.appendRow(row);
+  return sheet.getLastRow();
+}
+
+/* ---------------- helpers ---------------- */
+
+function sheetByName_(name) {
+  return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+}
+
+function ensureSheet_(name, headers) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(name);
+  if (!sheet) sheet = ss.insertSheet(name);
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+/** Map of lowercase trimmed header name -> 0-based column index. */
+function headerMap_(sheet) {
+  var lastCol = Math.max(sheet.getLastColumn(), 1);
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var map = {};
+  headers.forEach(function (h, i) {
+    var key = String(h || '').trim().toLowerCase();
+    if (key && map[key] === undefined) map[key] = i;
+  });
+  return map;
+}
+
+/** 1-based row number whose cell in colIndex (0-based) matches value, or -1. */
+function findRow_(sheet, colIndex, value) {
+  if (colIndex === undefined || colIndex < 0 || sheet.getLastRow() < 2) return -1;
+  var target = normaliseKey_(value);
+  var cells = sheet.getRange(2, colIndex + 1, sheet.getLastRow() - 1, 1).getValues();
+  for (var i = 0; i < cells.length; i++) {
+    if (normaliseKey_(cells[i][0]) === target) return i + 2;
+  }
+  return -1;
+}
+
+function normaliseKey_(value) {
+  return String(value || '').trim().toLowerCase().replace(/\/+$/, '');
+}
+
+function normalisePerson_(person) {
+  var p = String(person || '').trim().toLowerCase();
+  return (p === 'ankit' || p === 'priya') ? p : '';
+}
+
+function blankRow_(width) {
+  var row = [];
+  for (var i = 0; i < width; i++) row.push('');
+  return row;
+}
+
+function setCell_(row, map, header, value) {
+  if (map[header] !== undefined) row[map[header]] = value;
+}
+
+function cellToString_(value) {
+  if (value === null || value === undefined) return '';
+  if (Object.prototype.toString.call(value) === '[object Date]') {
+    return Utilities.formatDate(value, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  }
+  return String(value);
+}
+
+function today_() {
+  return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+}
+
+function jsonOut_(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}

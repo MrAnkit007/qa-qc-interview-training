@@ -1,0 +1,69 @@
+{
+  "entry": "client/dist/index.html",
+  "managedCronJobs": [
+    {
+      "action": "refreshJobs",
+      "id": "job-applications-fetch-slot-1",
+      "purpose": "Scheduled board fetch, staggered slot 1 of 6: a no-argument refreshJobs run now executes exactly ONE owed chunk (five search phrases per chunk, then web/Jora, then the direct company feeds, then company pages — nine parts since the 11 Dec 2026 internship phrases joined the phrase list, so the cycle rolls across the six slots and finishes on the next morning's slots) with its own full time budget — failed chunks (zero stored with board errors, e.g. a LinkedIn 429) are owed a retry and served in rotation with the cursor chunk, and the cursor never advances past a failed chunk. Six staggered slots across the morning give every chunk its own run instead of one run racing a 75-second clock and covering a chunk or two. Every run writes a receipt (getFetchReceipt) shown on the Jobs tab, including per-feed returned/stored/error results for the direct company feeds.",
+      "schedule": "daily at 06:10 (Australia/Sydney)"
+    },
+    {
+      "action": "refreshJobs",
+      "id": "job-applications-fetch-slot-2",
+      "purpose": "Scheduled board fetch, staggered slot 2 of 6: runs the next owed refreshJobs chunk (a failed chunk owed a retry, in rotation, or the chunk at the stored cursor). See slot 1 for the scheme; each run writes a Jobs-tab receipt with per-part results, rate-limit/timeout issues and retry counts.",
+      "schedule": "daily at 06:55 (Australia/Sydney)"
+    },
+    {
+      "action": "refreshJobs",
+      "id": "job-applications-fetch-slot-3",
+      "purpose": "Scheduled board fetch, staggered slot 3 of 6: runs the next owed refreshJobs chunk (a failed chunk owed a retry, in rotation, or the chunk at the stored cursor). See slot 1 for the scheme; each run writes a Jobs-tab receipt with per-part results, rate-limit/timeout issues and retry counts.",
+      "schedule": "daily at 07:40 (Australia/Sydney)"
+    },
+    {
+      "action": "refreshJobs",
+      "id": "job-applications-fetch-slot-4",
+      "purpose": "Scheduled board fetch, staggered slot 4 of 6: runs the next owed refreshJobs chunk (a failed chunk owed a retry, in rotation, or the chunk at the stored cursor). See slot 1 for the scheme; each run writes a Jobs-tab receipt with per-part results, rate-limit/timeout issues and retry counts.",
+      "schedule": "daily at 08:25 (Australia/Sydney)"
+    },
+    {
+      "action": "refreshJobs",
+      "id": "job-applications-fetch-slot-5",
+      "purpose": "Scheduled board fetch, staggered slot 5 of 6: runs the next owed refreshJobs chunk (a failed chunk owed a retry, in rotation, or the chunk at the stored cursor). See slot 1 for the scheme; each run writes a Jobs-tab receipt with per-part results, rate-limit/timeout issues and retry counts.",
+      "schedule": "daily at 09:10 (Australia/Sydney)"
+    },
+    {
+      "action": "refreshJobs",
+      "id": "job-applications-fetch-slot-6",
+      "purpose": "Scheduled board fetch, staggered slot 6 of 6: runs the next owed refreshJobs chunk (a failed chunk owed a retry, in rotation, or the chunk at the stored cursor) — with seven parts in the cycle since the 8 Dec 2026 feeds split, the last part rolls to the next morning's early slots. See slot 1 for the scheme; each run writes a Jobs-tab receipt with per-part results, rate-limit/timeout issues and retry counts.",
+      "schedule": "daily at 09:55 (Australia/Sydney)"
+    },
+    {
+      "action": "startApifyFetch",
+      "id": "job-applications-apify-daily-fetch",
+      "purpose": "Daily Apify LinkedIn fetch (step 2, 8 Dec 2026): starts capped curious_coder/linkedin-jobs-scraper runs for the next 4 of the 20 search phrases in the rotation (every phrase covered every 5 days; each run last-24-hours only, maxItems 12, maxTotalChargeUsd 0.05 — worst case $0.096/day, ~$2.98/month of the $5 free credit, with a $3.50 monthly spend guard). Async: the action only STARTS the runs (collecting any pending batch from the previous start first); finished runs are collected and stored by collectApifyFetch when the user opens the app or at the next start. Skips quietly when no Apify token is saved. Additive only — the six refreshJobs slots and their LinkedIn guest search are untouched. Registered as a real scheduler job of the same id (space.json alone does not create schedules).",
+      "schedule": "daily at 10:15 (Australia/Sydney)"
+    },
+    {
+      "action": "importScraplingFeed",
+      "id": "job-applications-scrapling-import",
+      "purpose": "Daily Scrapling feed import (11 Dec 2026): reads the pipeline's published latest.json (public GitHub repo MrAnkit007/scrapling-job-feed — public job listings only, no keys or personal details) with one GET and stores new rows through the same relevance gate, vegetarian company classification and dedupe as every other source, under board 'Scrapling'. A feed whose fetched_at is not newer than the last imported one is reported as already imported and stores nothing. Runs after the pipeline's own daily publish (~11:16). Additive only — no existing fetch source is touched. Registered as a real scheduler job of the same id (space.json alone does not create schedules).",
+      "schedule": "daily at 11:45 (Australia/Sydney)"
+    },
+    {
+      "action": "refreshEasyCompanyJobs",
+      "id": "job-applications-daily-company-pages",
+      "purpose": "Run the Phase 1 (EASY) target-company pass daily in its own action budget — appended to refreshJobs it starved (the ATS batch alone takes ~29s), so it now runs standalone every morning as well as inside the board fetch (there as two chunks: direct feeds, then career pages). Covers the direct feeds (Saputo/ALS/Bega/Baxter Workday, SGS SmartRecruiters, Birch & Waite via Employment Hero, Asahi/Swisse PageUp RSS, Noumi jobs.json, PepsiCo sitemap scan, Fonterra SearchJobs), the direct listings, the Arnott's/GWF/Ferrero SuccessFactors search pages, the Mars/Lion/McCain/Evolve/Bayside sitemaps, Randstad, and the v2food EthicalJobs check",
+      "schedule": "daily, morning window (Australia/Sydney)"
+    },
+    {
+      "action": "refreshCompanyJobs",
+      "id": "job-applications-weekly-company-pages",
+      "purpose": "Firecrawl the JS-heavy target-company career pages weekly (Mondelez, Simplot, SunRice, CCEP, Blackmores, Woolworths job search, Fuse, Hays — Baxter and Fonterra moved to direct feeds on 8 Dec 2026: Baxter's Workday CXS API and Fonterra's server-rendered SearchJobs list) + on-demand button",
+      "schedule": "weekly, Monday morning window (Australia/Sydney)"
+    }
+  ],
+  "name": "Job Applications",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "job-applications"
+}

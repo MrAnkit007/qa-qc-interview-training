@@ -1,0 +1,226 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 38px;
+  --font-sans: "Nunito", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-alt: #f7f7f7;
+  --surface-green: #d7ffb8;
+  --surface-blue: #ddf4ff;
+  --surface-yellow: #fff3b0;
+  --text: #3c3c3c;
+  --dim: #777777;
+  --border: #e5e5e5;
+  --accent: #58cc02;
+  --on-accent: #1a2f0a;
+  --accent-dark: #46a302;
+  --accent-ink: #ffffff;
+  --blue: #1cb0f6;
+  --blue-dark: #1899d6;
+  --purple: #ce82ff;
+  --yellow: #ffc800;
+  --yellow-dark: #e0a800;
+  --red: #ff4b4b;
+  --radius: 24px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface-alt);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-alt: #f7f7f7;
+  --surface-green: #d7ffb8;
+  --surface-blue: #ddf4ff;
+  --surface-yellow: #fff3b0;
+  --text: #3c3c3c;
+  --dim: #777777;
+  --border: #e5e5e5;
+  --accent: #58cc02;
+  --on-accent: #1a2f0a;
+  --accent-dark: #46a302;
+  --accent-ink: #ffffff;
+  --blue: #1cb0f6;
+  --blue-dark: #1899d6;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #131f24;
+  --surface: #1f2a30;
+  --surface-alt: #283740;
+  --surface-green: #2a3d1f;
+  --surface-blue: #1a3448;
+  --surface-yellow: #3d3410;
+  --text: #f1f7fb;
+  --dim: #afc6d1;
+  --border: #37464f;
+  --accent: #58cc02;
+  --on-accent: #1a2f0a;
+  --accent-dark: #46a302;
+  --accent-ink: #ffffff;
+  --blue: #1cb0f6;
+  --blue-dark: #1899d6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    color-scheme: dark;
+    --bg: #131f24;
+    --surface: #1f2a30;
+    --surface-alt: #283740;
+    --surface-green: #2a3d1f;
+    --surface-blue: #1a3448;
+    --surface-yellow: #3d3410;
+    --text: #f1f7fb;
+    --dim: #afc6d1;
+    --border: #37464f;
+    --accent: #58cc02;
+    --on-accent: #1a2f0a;
+    --accent-dark: #46a302;
+    --accent-ink: #ffffff;
+    --blue: #1cb0f6;
+    --blue-dark: #1899d6;
+  }
+}
+
+html { font-family: var(--font-sans); }
+body { font-family: var(--font-sans); font-weight: 700; }
+
+.font-display {
+  font-family: var(--font-sans);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+/* Duolingo-style chunky 3D buttons */
+.btn-duo-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  background: var(--accent); color: #fff;
+  font-weight: 800; font-size: 14px; letter-spacing: .02em; text-transform: uppercase;
+  padding: 12px 20px; border-radius: 16px; border: none; cursor: pointer;
+  box-shadow: 0 4px 0 var(--accent-dark);
+  transition: transform .08s ease, box-shadow .08s ease, filter .15s ease;
+  min-height: 48px; line-height: 1;
+}
+.btn-duo-primary:hover { filter: brightness(1.05); }
+.btn-duo-primary:active { transform: translateY(4px); box-shadow: 0 0 0 var(--accent-dark); }
+.btn-duo-primary:disabled { opacity: .55; box-shadow: 0 4px 0 var(--accent-dark); }
+
+.btn-duo-blue {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  background: var(--blue); color: #fff;
+  font-weight: 800; font-size: 14px; letter-spacing: .02em; text-transform: uppercase;
+  padding: 12px 20px; border-radius: 16px; border: none; cursor: pointer;
+  box-shadow: 0 4px 0 var(--blue-dark);
+  transition: transform .08s ease, box-shadow .08s ease, filter .15s ease;
+  min-height: 48px; line-height: 1; text-decoration: none;
+}
+.btn-duo-blue:hover { filter: brightness(1.05); }
+.btn-duo-blue:active { transform: translateY(4px); box-shadow: 0 0 0 var(--blue-dark); }
+.btn-duo-blue:disabled { opacity: .55; }
+
+.btn-duo-ghost {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  background: var(--surface); color: var(--blue);
+  font-weight: 800; font-size: 13px; letter-spacing: .01em;
+  padding: 10px 14px; border-radius: 14px; border: 2px solid var(--border); cursor: pointer;
+  box-shadow: 0 3px 0 var(--border);
+  transition: transform .08s ease, box-shadow .08s ease, background .15s ease;
+  min-height: 42px; line-height: 1; text-decoration: none;
+}
+.btn-duo-ghost:hover { background: var(--surface-alt); }
+.btn-duo-ghost:active { transform: translateY(3px); box-shadow: 0 0 0 var(--border); }
+.btn-duo-ghost:disabled { opacity: .55; }
+
+/* Greyed-out action (e.g. Copy job description before a full
+   description is on file): visibly inactive, not just faded. */
+.btn-duo-disabled {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  background: var(--surface-alt); color: var(--dim);
+  font-weight: 800; font-size: 14px; letter-spacing: .02em; text-transform: uppercase;
+  padding: 12px 20px; border-radius: 16px; border: 2px solid var(--border); cursor: not-allowed;
+  min-height: 48px; line-height: 1; opacity: .8;
+}
+
+/* Fetch spinner: the refresh icon rotates while a fetch runs, so a
+   pending fetch is visibly alive; still under reduced-motion. */
+@keyframes fetch-spin { to { transform: rotate(360deg); } }
+.fetch-spin { animation: fetch-spin 1.1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .fetch-spin { animation: none; } }
+
+/* Keyboard focus stays visible on every interactive element */
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--blue); outline-offset: 2px;
+}
+
+/* Cards */
+.card-duo {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 24px;
+  box-shadow: 0 2px 0 var(--border);
+}
+.card-duo-hover { transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+.card-duo-hover:hover { transform: translateY(-2px); box-shadow: 0 4px 0 var(--border); border-color: #d0d0d0; }
+:root[data-theme="dark"] .card-duo-hover:hover { border-color: #4a5d68; }
+
+/* Pills / filters */
+.pill-selected {
+  background: var(--blue); color: #fff; border: 2px solid var(--blue-dark);
+  box-shadow: 0 3px 0 var(--blue-dark);
+  font-weight: 800; border-radius: 999px; padding: 8px 14px; font-size: 13px; min-height: 40px;
+}
+.pill-selected-green {
+  background: var(--accent); color: #fff; border: 2px solid var(--accent-dark);
+  box-shadow: 0 3px 0 var(--accent-dark);
+  font-weight: 800; border-radius: 999px; padding: 8px 14px; font-size: 13px; min-height: 40px;
+}
+.pill-unselected {
+  background: var(--surface); color: var(--text); border: 2px solid var(--border);
+  box-shadow: 0 3px 0 var(--border);
+  font-weight: 800; border-radius: 999px; padding: 8px 14px; font-size: 13px; min-height: 40px;
+}
+.pill-unselected:active, .pill-selected:active, .pill-selected-green:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--border); }
+
+/* Inputs */
+.input-duo {
+  width: 100%; border-radius: 16px; border: 2px solid var(--border); background: var(--surface-alt);
+  padding: 12px 16px; font-size: 16px; font-weight: 700; color: var(--text); outline: none;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.input-duo::placeholder { color: var(--dim); font-weight: 600; }
+.input-duo:focus { border-color: var(--blue); background: var(--surface); box-shadow: 0 0 0 3px rgba(28,176,246,.18); }
+:root[data-theme="dark"] .input-duo { background: #131f24; }
+:root[data-theme="dark"] .input-duo:focus { background: #131f24; }
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+  input[type="checkbox"] { accent-color: var(--accent); width: 22px; height: 22px; border-radius: 6px; cursor: pointer; }
+}

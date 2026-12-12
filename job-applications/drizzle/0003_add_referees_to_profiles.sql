@@ -1,0 +1,1 @@
+ALTER TABLE profiles ADD COLUMN referees TEXT NOT NULL DEFAULT '';
