@@ -19,7 +19,7 @@ never commit filled-in personal profiles or private notes here.
 | `linkedin/README.md` | How the people list was built and how to update it |
 | `jobs-data/companies.json` | 139 target companies: company, wave, veg label, products, location, website, hiring evidence (no email addresses) |
 | `jobs-sync/` (main branch) | Script that appends newly fetched jobs to the Google Sheet Jobs tab, deduped by Listing URL; existing rows and statuses are never touched |
-| branch `netlify-static` | The integrated static app with three tabs — Training, Jobs, LinkedIn — deployed on Netlify. This is the phone-friendly daily-use app |
+| branch `netlify-static` | The integrated static app with three tabs — Training, Jobs, LinkedIn — deployed on **Vercel** at https://food-science-hub.vercel.app (primary host). This is the phone-friendly daily-use app |
 
 ## The three tabs (netlify-static app)
 
@@ -76,7 +76,8 @@ never commit filled-in personal profiles or private notes here.
    (fields: title, company, location, url, posted_date, snippet, source,
    fetched_at), food-filter them, and respect each person's vegetarian
    setting.
-4. Help Priya work the LinkedIn daily queue in the Netlify app under her
+4. Help Priya work the LinkedIn daily queue in the Vercel app
+   (https://food-science-hub.vercel.app) under her
    own name so progress stays separate from Ankit's.
 
 ## Progress sync — read this
@@ -99,10 +100,30 @@ works through people in priority order. After updating `people.json` on
 `main`, copy the same file into the static app (`src/people.json`) on
 `netlify-static` so the phone app sees the new list.
 
-## Deploy note
+## Deploy note — Vercel is primary, Netlify is legacy
 
-Netlify deploys the `netlify-static` branch. Pushing to that branch
-triggers a redeploy; give it a minute, then hard-refresh on the phone.
+**Primary host: Vercel** — https://food-science-hub.vercel.app
+(project `food-science-hub`). Ankit chose Vercel over Netlify on
+12 Dec 2026 after Netlify silently kept serving an old build. The old
+Netlify site (beautiful-conkies-03cbf5.netlify.app) is legacy/backup
+only — do not send people there, and do not spend effort fixing it.
+Note phone storage (training progress, sync PIN) is per-domain, so it
+starts fresh on the Vercel domain.
+
+The Vercel project is **not Git-linked yet**, so pushes to
+`netlify-static` do NOT auto-deploy. One-time dashboard step for Ankit
+to enable auto-deploy: Vercel dashboard > `food-science-hub` project >
+Settings > Git > Connect Git Repository > GitHub >
+`MrAnkit007/qa-qc-interview-training`, then set **Production Branch**
+to `netlify-static` (build `npm run build`, output `dist`, root
+directory repo root — already set on the project). Until that is done,
+redeploy manually after pushing to `netlify-static`: Muse does this
+through the Vercel connector (`create_deployment`, project
+`food-science-hub`, target `production`, gitSource GitHub org
+`MrAnkit007`, repo `qa-qc-interview-training`, ref `netlify-static`,
+sha = branch head), then verifies the deployment is READY and the
+alias serves the hub before claiming it live.
+
 The training lesson audio is hotlinked from this repo's `main` branch, so
 the repo must stay public for Listen to keep working.
 
