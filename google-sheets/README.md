@@ -1,5 +1,13 @@
 # Google Sheets sync — deployed
 
+> **Pending redeploy (12 Dec 2026, true-copy parity):** `Code.gs` now
+> whitelists the 18 rich job-card fields (snippet, key points, duty,
+> VETASSESS, sponsorship, etc.) and the sheet Jobs tab already has
+> those columns. The deployed web app will NOT return them until the
+> new code is pasted in and deployed as a new version (steps at the
+> bottom of this file; URL stays the same). Until then the hub shows
+> thin cards and says full details arrive with the next update.
+
 **Live since 12 Dec 2026.** Web app URL (also the app's built-in
 default): `https://script.google.com/macros/s/AKfycbzCwuJqiIr5ROS6HlDyGW7Fwwzd0LKOqP5Z4xagPiN1svVEPWsM72vp6DUgIlE76-l-Nw/exec`
 

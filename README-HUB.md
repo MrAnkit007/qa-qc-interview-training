@@ -26,16 +26,23 @@ never commit filled-in personal profiles or private notes here.
 - **Training** — the existing QA/QC interview training (15 modules,
   57 lessons, Priya's coursework panels, lesson audio, story videos).
   Progress is stored on the device.
-- **Jobs** — reads the shared Google Sheet Jobs tab first (the
-  fetched-jobs database described below) when sync is set up; if the
-  sheet is empty or unreachable it falls back to live listings from the
-  public Scrapling feed (`MrAnkit007/scrapling-job-feed`,
-  `latest.json`), food-filtered by default, and says so on screen.
-  Plus target companies and search shortcuts. Each person
-  (Ankit / Priya) has their own Interested / Applied tracker and their
-  own vegetarian-only toggle (default ON for Ankit, OFF for Priya).
-  Cards show board, posted date, salary when present, and veg label /
-  VETASSESS tier / entry-level / agency chips.
+- **Jobs** — a true copy of the Job Applications space UI in the same
+  Duolingo style: green hero ("Find the role. Send the right
+  application."), 5 stat tiles, hamburger drawer, and the 6 space
+  screens — Jobs, My profile, Companies, Tracker, Documents,
+  Internships — plus Agencies in the drawer. Job cards keep the exact
+  space order (age chip, title, company, badges, salary/location/
+  board/posted, summary, key requirements, sponsorship, then View /
+  Copy / Create resume + cover / Mark as applied). Reads the shared
+  Google Sheet Jobs tab first; falls back to the public Scrapling feed,
+  food-filtered, and says so on screen. Each person (Ankit / Priya)
+  has their own tracker (Saved/Applied/Interview/Offer/Rejected/
+  Withdrawn, statuses sync, notes/dates stay on the phone), profile
+  (18 fields, this phone only), saved jobs, hidden employers and
+  vegetarian toggle (default ON for Ankit, OFF for Priya). Board
+  fetching, document generation and email reveals run in Job
+  Applications — the same buttons here say so plainly and refresh /
+  copy the job pack instead of faking it.
 - **LinkedIn** — a daily connect queue through the 517 people. Pick
   Ankit or Priya, pick a daily goal (10 / 15 / 20), tap
   **Open LinkedIn profile**, send the connection request in the LinkedIn
@@ -140,10 +147,21 @@ The shared database is the Google Sheet **"Target Food Companies - Ankit
 - **Jobs** — the fetched-jobs database: Title | Company | Location |
   Board/Source | Posted date | Salary | Veg label | VETASSESS tier |
   Entry-level | Agency | Listing URL | Date fetched | Ankit status |
-  Priya status | Notes. Seeded with 138 relevance-gated jobs and kept
-  current by the append-only sync script in `jobs-sync/` (main
-  branch), deduped by Listing URL — existing rows, statuses and notes
-  are never overwritten. Veg and non-veg jobs are both stored; the veg
+  Priya status | Notes, then 18 rich card columns appended right
+  (Snippet, Key points, Duty score/label/matched, VETASSESS
+  label/note/duties, Sponsorship, Experience reason, Meat reason, Veg
+  friendly, Full description saved, Description chars/fetched, Saved
+  in space, Expired, Experience level). Seeded with 138
+  relevance-gated jobs and kept current by the sync script in
+  `jobs-sync/` (main branch), deduped by Listing URL: new jobs are
+  appended and existing rows get ONLY their rich columns refreshed —
+  the original 15 columns, statuses and notes are never overwritten.
+  Full description text is deliberately not synced through the sheet
+  (every app load would grow by ~500KB); it stays in Job
+  Applications. NOTE: the deployed Apps Script must be redeployed
+  with the current `google-sheets/Code.gs` before the rich fields
+  reach the app — until then cards degrade gracefully to the thin
+  fields. Veg and non-veg jobs are both stored; the veg
   label is a view filter in the app (non-veg hidden only while a
   person's vegetarian toggle is on; mixed/unknown stay visible and
   labelled), not a storage filter. The app reads this tab first via

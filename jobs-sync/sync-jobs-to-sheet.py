@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Append new fetched jobs to the shared hub Google Sheet "Jobs" tab.
+"""Append new fetched jobs + backfill rich card fields for to the shared hub Google Sheet "Jobs" tab.
 
 Append-only and idempotent: rows are deduped by Listing URL against what is
 already in the sheet, and existing rows (including Ankit/Priya status and
@@ -31,11 +31,24 @@ import subprocess
 import sys
 import urllib.request
 
-HEADER = [
+BASE_HEADER = [
     "Title", "Company", "Location", "Board/Source", "Posted date", "Salary",
     "Veg label", "VETASSESS tier", "Entry-level", "Agency", "Listing URL",
     "Date fetched", "Ankit status", "Priya status", "Notes",
 ]
+# Rich true-copy card fields, appended right of the original 15 so the
+# existing column order never changes. fullDescription is deliberately
+# NOT synced: 138 jobs x ~3.7k chars would make every hub GET ~500KB
+# and blow the phone cache. Snippet + key points carry the card; the
+# full text stays in Job Applications (Description chars records it).
+RICH_HEADER = [
+    "Snippet", "Key points", "Duty score", "Duty label", "Duty matched",
+    "VETASSESS label", "VETASSESS note", "VETASSESS duties", "Sponsorship",
+    "Experience reason", "Meat reason", "Veg friendly",
+    "Full description saved", "Description chars", "Description fetched",
+    "Saved in space", "Expired", "Experience level",
+]
+HEADER = BASE_HEADER + RICH_HEADER
 URL_COL = HEADER.index("Listing URL")  # 10 (column K)
 SCRAPLING_URL = (
     "https://raw.githubusercontent.com/MrAnkit007/scrapling-job-feed/main/latest.json"
@@ -62,6 +75,36 @@ def text(value):
     return "" if value is None else str(value).strip()
 
 
+def join_list(value):
+    if isinstance(value, list):
+        return " | ".join(text(v) for v in value if text(v))
+    return text(value)
+
+
+def rich_from_space_job(job):
+    full = job.get("fullDescription") or ""
+    return [
+        text(job.get("snippet")),
+        join_list(job.get("keyPoints")),
+        text(job.get("dutyScore")),
+        text(job.get("dutyLabel")),
+        join_list(job.get("dutyMatched")),
+        text(job.get("vetassessLabel")),
+        text(job.get("vetassessNote")),
+        join_list(job.get("vetassessDuties")),
+        text(job.get("sponsorship")),
+        text(job.get("experienceReason")),
+        text(job.get("meatReason")),
+        "Yes" if job.get("isVegFriendly") else "No",
+        "Yes" if (job.get("hasFullDescription") or full) else "No",
+        str(len(full)) if full else text(job.get("descriptionChars")),
+        date_part(job.get("descriptionFetchedAt")),
+        "Yes" if job.get("saved") else "No",
+        "Yes" if job.get("isExpired") else "No",
+        text(job.get("experienceLevel")),
+    ]
+
+
 def row_from_space_job(job):
     if job.get("isVegFriendly"):
         veg = "Veg"
@@ -85,7 +128,7 @@ def row_from_space_job(job):
         "",  # Ankit status (tracker state, set by hand)
         "",  # Priya status
         "",  # Notes
-    ]
+    ] + rich_from_space_job(job)
 
 
 def row_from_scrapling_job(job):
@@ -107,7 +150,7 @@ def row_from_scrapling_job(job):
         "",
         "",
         "",
-    ]
+    ] + [""] * len(RICH_HEADER)
 
 
 def load_space_jobs(path):
@@ -142,21 +185,66 @@ def run_cli(args):
     return json.loads(proc.stdout) if proc.stdout.strip() else {}
 
 
-def existing_urls(sheet_id, tab):
-    params = json.dumps({"spreadsheetId": sheet_id, "range": f"{tab}!A1:O10000"})
+def col_letter(n):
+    """1-based column number -> A1 letters (33 -> AG)."""
+    out = ""
+    while n:
+        n, r = divmod(n - 1, 26)
+        out = chr(65 + r) + out
+    return out
+
+
+def ensure_rich_header(sheet_id, tab, found_header):
+    """Append the rich header cells right of the original 15 (expanding
+    the grid first if needed). Never touches existing columns."""
+    if found_header == HEADER:
+        return
+    meta = run_cli(["sheets", "spreadsheets", "get",
+                    "--params", json.dumps({"spreadsheetId": sheet_id})])
+    for sheet in meta.get("sheets", []):
+        props = sheet.get("properties", {})
+        if props.get("title") == tab:
+            cols = props.get("gridProperties", {}).get("columnCount", 0)
+            if cols < len(HEADER):
+                run_cli(["sheets", "spreadsheets", "batchUpdate",
+                         "--params", json.dumps({"spreadsheetId": sheet_id}),
+                         "--json", json.dumps({"requests": [{
+                             "appendDimension": {
+                                 "sheetId": props["sheetId"],
+                                 "dimension": "COLUMNS",
+                                 "length": len(HEADER) - cols,
+                             }}]})])
+            break
+    start = col_letter(len(BASE_HEADER) + 1)
+    end = col_letter(len(HEADER))
+    run_cli(["sheets", "spreadsheets", "values", "update",
+             "--params", json.dumps({
+                 "spreadsheetId": sheet_id,
+                 "range": f"{tab}!{start}1:{end}1",
+                 "valueInputOption": "RAW"}),
+             "--json", json.dumps({"values": [RICH_HEADER]})])
+    print(f"rich header added: {start}1:{end}1 ({len(RICH_HEADER)} columns)")
+
+
+def existing_urls(sheet_id, tab, dry_run=False):
+    end = col_letter(len(HEADER))
+    params = json.dumps({"spreadsheetId": sheet_id, "range": f"{tab}!A1:{end}10000"})
     result = run_cli(["sheets", "spreadsheets", "values", "get", "--params", params])
     values = result.get("values") or []
-    if not values or values[0] != HEADER:
+    found = values[0] if values else []
+    if found != HEADER and found != BASE_HEADER:
         sys.exit(
             "error: Jobs header differs from expected header; refusing to write.\n"
-            f"  expected: {HEADER}\n"
-            f"  found:    {values[0] if values else '(empty tab)'}"
+            f"  expected: {HEADER} (or the original {BASE_HEADER})\n"
+            f"  found:    {found if found else '(empty tab)'}"
         )
-    return {
-        row[URL_COL].strip()
-        for row in values[1:]
-        if len(row) > URL_COL and row[URL_COL].strip()
-    }, len(values) - 1
+    if found == BASE_HEADER and not dry_run:
+        ensure_rich_header(sheet_id, tab, found)
+    rows_by_url = {}
+    for i, row in enumerate(values[1:], start=2):
+        if len(row) > URL_COL and row[URL_COL].strip():
+            rows_by_url[row[URL_COL].strip()] = i
+    return rows_by_url, len(values) - 1
 
 
 def append_rows(sheet_id, tab, rows):
@@ -164,7 +252,7 @@ def append_rows(sheet_id, tab, rows):
         batch = rows[i:i + BATCH]
         params = json.dumps({
             "spreadsheetId": sheet_id,
-            "range": f"{tab}!A:O",
+            "range": f"{tab}!A:{col_letter(len(HEADER))}",
             "valueInputOption": "RAW",
             "insertDataOption": "INSERT_ROWS",
         })
@@ -209,19 +297,38 @@ def main():
             seen.add(url)
             source_rows.append(row)
 
-    in_sheet, sheet_data_rows = existing_urls(args.sheet_id, args.tab)
+    in_sheet, sheet_data_rows = existing_urls(args.sheet_id, args.tab, args.dry_run)
     new_rows = [r for r in source_rows if r[URL_COL] not in in_sheet]
+    # Backfill: existing rows get ONLY their rich columns (P onwards)
+    # refreshed by URL. The original 15 columns — statuses and Notes
+    # included — are never touched.
+    backfill = [r for r in source_rows
+                if r[URL_COL] in in_sheet and any(r[len(BASE_HEADER):])]
 
     print(f"source jobs (deduped): {len(source_rows)}"
           + (f" ({skipped_no_url} skipped, no URL)" if skipped_no_url else ""))
     print(f"already in sheet: {len(source_rows) - len(new_rows)}"
           f" (sheet data rows before: {sheet_data_rows})")
     if args.dry_run:
-        print(f"would append: {len(new_rows)} (dry run, nothing written)")
+        print(f"would append: {len(new_rows)}, would backfill rich fields "
+              f"for {len(backfill)} existing rows (dry run, nothing written)")
         return
     if new_rows:
         append_rows(args.sheet_id, args.tab, new_rows)
     print(f"appended: {len(new_rows)}")
+    if backfill:
+        start = col_letter(len(BASE_HEADER) + 1)
+        end = col_letter(len(HEADER))
+        for i in range(0, len(backfill), BATCH):
+            batch = backfill[i:i + BATCH]
+            data = [{
+                "range": f"{args.tab}!{start}{in_sheet[r[URL_COL]]}:{end}{in_sheet[r[URL_COL]]}",
+                "values": [r[len(BASE_HEADER):]],
+            } for r in batch]
+            run_cli(["sheets", "spreadsheets", "values", "batchUpdate",
+                     "--params", json.dumps({"spreadsheetId": args.sheet_id}),
+                     "--json", json.dumps({"valueInputOption": "RAW", "data": data})])
+    print(f"backfilled rich fields: {len(backfill)}")
 
 
 if __name__ == "__main__":

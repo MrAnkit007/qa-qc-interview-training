@@ -21,7 +21,16 @@ var PROGRESS_HEADERS = [
 var JOBS_HEADERS = [
   'Title', 'Company', 'Location', 'Board/Source', 'Posted date',
   'Salary', 'Veg label', 'VETASSESS tier', 'Entry-level', 'Agency',
-  'Listing URL', 'Date fetched', 'Ankit status', 'Priya status', 'Notes'
+  'Listing URL', 'Date fetched', 'Ankit status', 'Priya status', 'Notes',
+  // Rich true-copy card fields (appended right; original order kept).
+  // fullDescription text is deliberately NOT synced through the sheet
+  // (every GET would grow by ~500KB); snippet + key points carry the
+  // card and the full text stays in Job Applications.
+  'Snippet', 'Key points', 'Duty score', 'Duty label', 'Duty matched',
+  'VETASSESS label', 'VETASSESS note', 'VETASSESS duties', 'Sponsorship',
+  'Experience reason', 'Meat reason', 'Veg friendly',
+  'Full description saved', 'Description chars', 'Description fetched',
+  'Saved in space', 'Expired', 'Experience level'
 ];
 
 // Whitelist: output field -> accepted header names (lowercase).
@@ -56,7 +65,25 @@ var JOB_FIELDS = {
   dateFetched: ['date fetched', 'date added'],
   ankitStatus: ['ankit status'],
   priyaStatus: ['priya status'],
-  notes: ['notes']
+  notes: ['notes'],
+  snippet: ['snippet'],
+  keyPoints: ['key points'],
+  dutyScore: ['duty score'],
+  dutyLabel: ['duty label'],
+  dutyMatched: ['duty matched'],
+  vetassessLabel: ['vetassess label'],
+  vetassessNote: ['vetassess note'],
+  vetassessDuties: ['vetassess duties'],
+  sponsorship: ['sponsorship'],
+  experienceReason: ['experience reason'],
+  meatReason: ['meat reason'],
+  isVegFriendly: ['veg friendly'],
+  hasFullDescription: ['full description saved'],
+  descriptionChars: ['description chars'],
+  descriptionFetchedAt: ['description fetched'],
+  savedInSpace: ['saved in space'],
+  isExpired: ['expired'],
+  experienceLevel: ['experience level']
 };
 
 /* ---------------- entry points ---------------- */
@@ -244,7 +271,8 @@ function jobFromBody_(body, job, link) {
     agency: pick('agency'),
     link: link,
     dateFetched: pick('dateFetched') || pick('dateAdded') || today_(),
-    notes: pick('notes')
+    notes: pick('notes'),
+    snippet: pick('snippet')
   };
 }
 
@@ -277,6 +305,7 @@ function appendJobRow_(sheet, map, job) {
   setCell_(row, map, 'date fetched', job.dateFetched);
   setCell_(row, map, 'date added', job.dateFetched);
   setCell_(row, map, 'notes', job.notes);
+  setCell_(row, map, 'snippet', job.snippet);
   sheet.appendRow(row);
   return sheet.getLastRow();
 }

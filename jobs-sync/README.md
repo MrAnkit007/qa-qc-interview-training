@@ -7,7 +7,7 @@ fetched-jobs database for Ankit + Priya. The tab holds every fetched job
 
 Columns (exact header, do not rename):
 
-`Title | Company | Location | Board/Source | Posted date | Salary | Veg label | VETASSESS tier | Entry-level | Agency | Listing URL | Date fetched | Ankit status | Priya status | Notes`
+`Title | Company | Location | Board/Source | Posted date | Salary | Veg label | VETASSESS tier | Entry-level | Agency | Listing URL | Date fetched | Ankit status | Priya status | Notes` plus 18 rich card columns appended right: `Snippet | Key points | Duty score | Duty label | Duty matched | VETASSESS label | VETASSESS note | VETASSESS duties | Sponsorship | Experience reason | Meat reason | Veg friendly | Full description saved | Description chars | Description fetched | Saved in space | Expired | Experience level`. Full description text is not synced (payload size); snippet + key points carry the hub card.
 
 ## Documented command (for Terry / Priya's Muse)
 
@@ -25,12 +25,14 @@ Columns (exact header, do not rename):
 
 ## Behaviour
 
-- **Append-only, deduped by Listing URL.** Only URLs not already in the Jobs
-  tab are appended (RAW values, batches of 50). Existing rows are never
-  modified, so hand-set statuses and notes survive every sync. Running it
+- **Append + rich backfill, deduped by Listing URL.** Only URLs not already
+  in the Jobs tab are appended (RAW values, batches of 50). Existing rows
+  get ONLY their rich columns (P onwards) refreshed by URL — the original
+  15 columns, hand-set statuses and notes are never modified. Running it
   twice appends 0 the second time.
-- **Header guard.** If the Jobs header differs from the expected header the
-  script stops with an error and writes nothing — fix the tab by hand first.
+- **Header guard.** The original 15-column header is accepted and the rich
+  header cells are appended right of it (grid expanded if needed). Any
+  other header stops the script with an error and writes nothing.
 - **Veg label** comes from the space classification: `Veg`, `Non-veg`, or
   `Unknown/mixed`. Both veg and non-veg jobs are kept.
 - **Statuses stay blank** on append; they are Ankit/Priya tracker states set
