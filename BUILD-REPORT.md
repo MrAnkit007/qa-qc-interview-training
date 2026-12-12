@@ -195,3 +195,5 @@ photos):
   Lesson 1 Listen requested `m01-roles-1.mp3` from jsDelivr first and
   retried on raw.githubusercontent.com (both blocked by the sandbox
   proxy, exercising the retry). Actual playback not confirmable here.
+
+Sync 2026-12-12 — From your coursework panels all 15 modules, muffin HACCP lesson, 34-instrument kit mirrored from live space.
