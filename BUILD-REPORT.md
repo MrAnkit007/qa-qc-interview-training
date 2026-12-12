@@ -146,3 +146,79 @@ Everything else — including all training source, assets, `netlify.toml`,
 `vite.config.ts`, `tsconfig.json`, `package-lock.json`, `.gitignore`,
 `DATA-PLAN.md`, `icon.webp`, `public/` — is byte-identical to base.
 Exclude `node_modules` (symlink), `dist/`, `tsconfig.tsbuildinfo`.
+
+## Update — fetched-jobs sheet database (12 Dec 2026)
+
+The Sheet Jobs tab is now a fetched-jobs database (138 seeded,
+relevance-gated jobs; columns Title | Company | Location |
+Board/Source | Posted date | Salary | Veg label | VETASSESS tier |
+Entry-level | Agency | Listing URL | Date fetched | Ankit status |
+Priya status | Notes; deduped by Listing URL; veg + non-veg both
+stored, veg is a view filter). Incremental changes only; no push or
+deploy by the builder.
+
+- **Apps Script** (`google-sheets/Code.gs`, push-main staging): jobs
+  mapping is header-name based and whitelist-only, returning
+  `{title, company, location, board, postedDate, salary, vegLabel,
+  vetassessTier, entryLevel, agency, link, dateFetched, ankitStatus,
+  priyaStatus, notes}`. Old-shape `Link` / `Date added` headers still
+  read and write (fallback aliases). `jobStatus`/`addJob` match by
+  Listing URL (then old Link), append new-shape rows, dedupe on add.
+  The sheet ID is not in the code.
+- **App** (`src/JobsTab.tsx`, `src/hubSync.ts`): source priority is
+  shared sheet list (when sync is set up and it returns jobs) ->
+  Scrapling feed fallback (food-filtered, with an honest on-screen
+  note when the sheet was empty/unreachable) -> honest empty state.
+  Sheet jobs get no food-keyword filter (already gated) and honest
+  counts ("N jobs in the shared list · showing M"). Cards show board,
+  posted date, salary when present, and veg label / VETASSESS tier /
+  entry-level / agency chips (agency name shown when the cell holds
+  one). Veg toggle default ON Ankit / OFF Priya hides only
+  non-veg-labelled sheet jobs; mixed/unknown stay visible, labelled.
+  Per-person Interested/Applied still POSTs `jobStatus` (now also
+  carrying title/company/board/tier so a feed job first marked from
+  the fallback creates a complete sheet row). Hand-added jobs while
+  in feed mode stay in the shared-saved section and do not switch
+  the primary source. Duolingo style, 390px, dark/light, no emojis,
+  no dialogs, no tech text on screen — unchanged.
+- **Build**: `npm run build` succeeds (tsc + vite). Jobs chunk
+  60.7 kB, LinkedIn 104.8 kB, sync settings 6.5 kB, CSS 29.8 kB,
+  main 1,250.7 kB (pre-existing training bundle, >500 kB warning as
+  before).
+
+### Verified for this update (headless Chromium, 390x844, dist/)
+
+- Mock Apps Script returning new-shape jobs (4 rows: veg / non-veg /
+  mixed / unknown): 29/29 checks passed across sheet mode, feed
+  fallback (unconfigured), and configured-but-empty-sheet fallback.
+  Covered honest counts, non-veg hidden for Ankit by default and
+  visible for Priya by default, mixed/unknown shown and labelled, no
+  food filter on sheet jobs, chips/salary/board/posted/notes render,
+  seeded per-person tracker, veg toggle reveal, `jobStatus` POST
+  (text/plain, PIN, person/link/status + title/board/tier), feed
+  food+veg filtering and counts, empty-sheet fallback note, 0px
+  horizontal overflow, no dialogs/page errors. Light and dark
+  screenshots inspected.
+- `Code.gs` under stubbed Apps Script globals: 10/10 checks — new
+  fields mapped, exact whitelist keys, private extra column not
+  leaked, `jobStatus` matched by Listing URL (trailing slash
+  tolerated), `addJob` appends new-shape row and dedupes, wrong PIN
+  rejected unchanged, old-shape Link/Date added sheet still reads
+  and writes. `node --check` on a `.js` copy passes.
+
+### NOT verified for this update
+
+- The real Sheet / real deployed Apps Script (138 seeded rows, real
+  label/tier/agency cell values) — only mocks/stubs above. First
+  real-phone refresh after the coordinator pushes + redeploys the
+  script is the true test, especially chip rendering for whatever
+  exact strings the seeded veg/tier/entry/agency cells contain.
+- Live Scrapling feed from a real browser (sandbox egress; feed was
+  route-intercepted with a 3-row payload). Training audio/video and
+  LinkedIn tab unchanged, not re-tested.
+
+### Incremental changed files (vs previous push)
+
+- push-netlify: `src/JobsTab.tsx`, `src/hubSync.ts`,
+  `BUILD-REPORT.md`, `README-HUB.md`
+- push-main: `google-sheets/Code.gs`, `README-HUB.md`

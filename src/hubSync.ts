@@ -7,8 +7,10 @@ import type { PersonId } from "./hubShared";
 //   GET  {url}            -> { people: [...], jobs: [...], companies?: [...] }
 //   POST {url} (text/plain body, JSON string — avoids CORS preflight)
 //        { pin, action: "progress",  person, linkedinUrl, status, date }
-//        { pin, action: "jobStatus", person, link, status }
+//        { pin, action: "jobStatus", person, link, status, title?, ... }
 //        { pin, action: "addJob",    job: { title, company, location, link, ... } }
+// Jobs come from the sheet's fetched-jobs database (already
+// relevance-gated, veg + non-veg stored, veg is a view filter).
 // The URL + PIN live only on the phone (hub-sync-v1), never in code.
 // Writes are optimistic: applied locally at once, queued in
 // hub-sync-queue-v1 (payloads stored WITHOUT the PIN), and retried on
@@ -23,7 +25,12 @@ export type SheetPerson = {
 };
 export type SheetJob = {
   title: string; company: string; location: string; link: string;
-  vegLabel?: string; ankitStatus?: string; priyaStatus?: string;
+  board?: string; postedDate?: string; salary?: string;
+  vegLabel?: string; vetassessTier?: string;
+  entryLevel?: string | boolean; agency?: string | boolean;
+  dateFetched?: string;
+  ankitStatus?: string; priyaStatus?: string;
+  /** Old-shape alias of dateFetched, kept for cached payloads. */
   dateAdded?: string; notes?: string;
 };
 export type SheetCompany = {
@@ -33,7 +40,10 @@ export type SheetCompany = {
 export type SheetData = { people: SheetPerson[]; jobs: SheetJob[]; companies: SheetCompany[] };
 export type SyncPayload =
   | { action: "progress"; person: PersonId; linkedinUrl: string; status: "done" | "skipped" | ""; date: string }
-  | { action: "jobStatus"; person: PersonId; link: string; status: string }
+  | { action: "jobStatus"; person: PersonId; link: string; status: string;
+      title?: string; company?: string; location?: string; board?: string;
+      postedDate?: string; salary?: string; vegLabel?: string;
+      vetassessTier?: string; entryLevel?: string; agency?: string }
   | { action: "addJob"; job: Record<string, string> };
 
 const CONFIG_KEY = "hub-sync-v1";
@@ -156,9 +166,23 @@ function sanitiseSheet(raw: unknown): SheetData | null {
   const people = arr(r.people).filter(
     (p): p is SheetPerson => Boolean(p && typeof p === "object" && (p as SheetPerson).name && (p as SheetPerson).linkedinUrl),
   );
-  const jobs = arr(r.jobs).filter(
-    (j): j is SheetJob => Boolean(j && typeof j === "object" && (j as SheetJob).title && (j as SheetJob).link),
-  );
+  const str = (v: unknown) => (v === undefined || v === null ? "" : String(v));
+  const jobs = arr(r.jobs)
+    .filter((j): j is Record<string, unknown> => Boolean(j && typeof j === "object"))
+    .map((j): SheetJob => ({
+      title: str(j.title), company: str(j.company), location: str(j.location),
+      // Listing URL arrives as `link`; accept raw aliases defensively.
+      link: str(j.link ?? j.listingUrl ?? j.url),
+      board: str(j.board ?? j.source), postedDate: str(j.postedDate ?? j.posted_date),
+      salary: str(j.salary), vegLabel: str(j.vegLabel ?? j.veg),
+      vetassessTier: str(j.vetassessTier),
+      entryLevel: typeof j.entryLevel === "boolean" ? j.entryLevel : str(j.entryLevel),
+      agency: typeof j.agency === "boolean" ? j.agency : str(j.agency),
+      dateFetched: str(j.dateFetched ?? j.dateAdded),
+      ankitStatus: str(j.ankitStatus), priyaStatus: str(j.priyaStatus),
+      notes: str(j.notes),
+    }))
+    .filter(j => j.title && j.link);
   const companies = arr(r.companies) as SheetCompany[];
   return { people, jobs, companies };
 }

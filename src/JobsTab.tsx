@@ -2,20 +2,31 @@ import { useEffect, useMemo, useState } from "react";
 import { Bookmark, BookmarkCheck, Briefcase, Building2, ExternalLink, Leaf, MapPin, Plus, Search, Send, Users } from "lucide-react";
 import companiesData from "./companies.json";
 import { PersonPicker, loadJson, saveJson, type PersonId } from "./hubShared";
-import { cachedSheet, enqueueSync, fetchSheet, type SheetJob } from "./hubSync";
+import { cachedSheet, enqueueSync, fetchSheet, loadSyncConfig, type SheetJob } from "./hubSync";
 import { SyncSettings } from "./SyncSettings";
 
 const FEED_URL = "https://raw.githubusercontent.com/MrAnkit007/scrapling-job-feed/main/latest.json";
 
-type Job = { title: string; company: string; location: string; url: string; posted_date: string; snippet: string; source: string; fetched_at: string };
+// Source priority: the shared sheet list (fetched-jobs database, already
+// relevance-gated, veg + non-veg stored) when sync is set up and it has
+// jobs; otherwise the live feed, food-filtered; otherwise an honest
+// empty state. The vegetarian toggle is a view filter in both modes.
+type FeedJob = { title: string; company: string; location: string; url: string; posted_date: string; snippet: string; source: string; fetched_at: string };
+type DisplayJob = {
+  title: string; company: string; location: string; link: string;
+  board: string; postedDate: string; salary: string; vegLabel: string;
+  vetassessTier: string; entryLevel: string | boolean; agency: string | boolean;
+  notes: string; snippet: string; nonVeg: boolean; fromSheet: boolean;
+};
 type TrackerState = "interested" | "applied";
 type JobsState = { vegOnly: boolean; foodOnly: boolean; tracker: Record<string, TrackerState> };
 
 const keyFor = (person: PersonId) => `hub-jobs-v1-${person}`;
 const defaultState = (person: PersonId): JobsState => ({ vegOnly: person === "ankit", foodOnly: true, tracker: {} });
 
-// Food relevance, two tiers so a food company's sales/designer roles do
-// not count as food-science jobs:
+// Food relevance for the feed fallback only (sheet jobs are already
+// gated, so no keyword filter is applied to them), two tiers so a food
+// company's sales/designer roles do not count as food-science jobs:
 //  1. a strong food signal in the title itself, or
 //  2. a quality/technical/lab/production role title at a company whose
 //     name, snippet or feed source shows a food context.
@@ -25,16 +36,55 @@ const FOOD_TITLE_RE = /\b(food|beverage|beverages|bakery|dairy|brewery|brewing|c
 const ROLE_TITLE_RE = /\b(quality|technologist|technical|laboratory|lab|qa|qc|npd|microbiolog\w*|chemist|scientist|manufacturing|production|safety)\b|product develop/i;
 const FOOD_CONTEXT_RE = /\b(food|beverage|bakery|dairy|brewery|confectionery|chocolate|haccp|fsanz|fmcg|grocery|groceries|supermarket|nutrition|ingredients?|coles|woolworths|metcash|birch|parmalat|nestl\w*|suntory|koko)\b/i;
 const EXCLUDE_TITLE_RE = /\b(hospitality|hotel|hotels|hilton|accor|marriott|hyatt|restaurant|chef|kitchen|barista|sales|designer|media|garment|liquor)\b|account manager|brand manager|territory manager|commercial analyst/i;
-// Vegetarian heuristic: clear meat/fish/poultry signals in company, title or snippet.
+// Vegetarian heuristic for feed rows: clear meat/fish/poultry signals.
 const NON_VEG_RE = /\b(meat|beef|pork|lamb|poultry|chicken|turkey|abattoir|slaughter|butcher|butchery|seafood|fish processing|smallgoods|ham|bacon|sausages?|salami|prosciutto)\b/i;
+// Sheet veg labels: only a clear non-veg label is hidden by the toggle;
+// Mixed / Unknown rows stay visible, labelled as such.
+const NON_VEG_LABEL_RE = /non[-\s]?veg|meat|poultry|seafood|abattoir/i;
 
-function isFoodRelevant(j: Job): boolean {
+function isFoodRelevant(j: FeedJob): boolean {
   if (EXCLUDE_TITLE_RE.test(`${j.title} ${j.company}`)) return false;
   if (FOOD_TITLE_RE.test(j.title)) return true;
   return ROLE_TITLE_RE.test(j.title) && FOOD_CONTEXT_RE.test(`${j.company} ${j.snippet} ${j.source}`);
 }
-function looksNonVeg(j: Job): boolean {
+function looksNonVeg(j: FeedJob): boolean {
   return NON_VEG_RE.test(`${j.title} ${j.company} ${j.snippet}`);
+}
+function isNonVegLabel(label: string): boolean {
+  return NON_VEG_LABEL_RE.test(label);
+}
+
+function sheetToDisplay(j: SheetJob): DisplayJob {
+  const vegLabel = String(j.vegLabel ?? "").trim();
+  return {
+    title: j.title, company: j.company, location: j.location, link: j.link,
+    board: String(j.board ?? ""), postedDate: String(j.postedDate ?? ""),
+    salary: String(j.salary ?? ""), vegLabel,
+    vetassessTier: String(j.vetassessTier ?? ""),
+    entryLevel: j.entryLevel ?? "", agency: j.agency ?? "",
+    notes: String(j.notes ?? ""), snippet: "",
+    nonVeg: isNonVegLabel(vegLabel), fromSheet: true,
+  };
+}
+function feedToDisplay(j: FeedJob): DisplayJob {
+  const nonVeg = looksNonVeg(j);
+  return {
+    title: j.title, company: j.company, location: j.location, link: j.url,
+    board: j.source, postedDate: j.posted_date, salary: "",
+    vegLabel: nonVeg ? "Mentions meat/fish/poultry" : "",
+    vetassessTier: "", entryLevel: "", agency: "",
+    notes: "", snippet: j.snippet, nonVeg, fromSheet: false,
+  };
+}
+
+/** Chip text for a yes/no-ish sheet field, or "" when it does not apply. */
+function flagChip(value: string | boolean, label: string): string {
+  if (value === true) return label;
+  const v = String(value ?? "").trim();
+  const low = v.toLowerCase();
+  if (!v || ["no", "false", "n", "0", "direct", "-", "unknown"].includes(low)) return "";
+  if (["yes", "true", "y", "1", label.toLowerCase()].includes(low)) return label;
+  return label === "Agency" ? `Agency: ${v}` : v;
 }
 
 const SEARCH_PHRASES = [
@@ -72,6 +122,60 @@ function Toggle({ label, hint, on, onChange }: { label: string; hint?: string; o
   );
 }
 
+function Chip({ text, color }: { text: string; color: string }) {
+  return (
+    <span className="inline-flex max-w-full items-center gap-1 break-words rounded-full border px-2.5 py-1 text-xs font-extrabold leading-tight"
+      style={{ color, borderColor: color, background: "var(--surface2)" }}>
+      {text}
+    </span>
+  );
+}
+
+function JobCard({ job, tracked, onTrack }: {
+  job: DisplayJob; tracked?: TrackerState; onTrack: (job: DisplayJob, value: TrackerState) => void;
+}) {
+  const entryChip = flagChip(job.entryLevel, "Entry-level");
+  const agencyChip = flagChip(job.agency, "Agency");
+  const vegChip = job.fromSheet ? (job.vegLabel || "Veg label unknown") : job.vegLabel;
+  const vegColor = job.nonVeg ? "var(--red)"
+    : /mixed|unknown/i.test(vegChip) ? "var(--yellow-dark)" : "var(--accent)";
+  const meta = [job.board, job.postedDate ? `Posted ${fmtDate(job.postedDate)}` : ""].filter(Boolean).join(" · ");
+  return (
+    <article aria-label={`Job: ${job.title}`} className="anim-card rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+      <h2 className="font-display break-words text-base font-bold leading-snug">{job.title}</h2>
+      <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--dim)]">
+        {job.company && <span className="flex items-center gap-1"><Building2 size={14} /> {job.company}</span>}
+        {job.location && <span className="flex items-center gap-1"><MapPin size={14} /> {job.location}</span>}
+      </p>
+      {(vegChip || job.vetassessTier || entryChip || agencyChip) && (
+        <p className="mt-2.5 flex flex-wrap gap-1.5">
+          {vegChip && <Chip text={vegChip} color={vegColor} />}
+          {job.vetassessTier && <Chip text={job.vetassessTier} color="var(--purple)" />}
+          {entryChip && <Chip text={entryChip} color="var(--blue)" />}
+          {agencyChip && <Chip text={agencyChip} color="var(--dim)" />}
+        </p>
+      )}
+      {job.salary && <p className="mt-2 break-words text-sm font-extrabold" style={{ color: "var(--accent)" }}>{job.salary}</p>}
+      {job.snippet && <p className="mt-2 break-words text-sm leading-relaxed text-[var(--dim)]">{job.snippet}</p>}
+      {job.notes && <p className="mt-2 break-words text-sm leading-relaxed text-[var(--dim)]">{job.notes}</p>}
+      {meta && <p className="mt-2 text-xs font-semibold text-[var(--dim)]">{meta}</p>}
+      <a href={job.link} target="_blank" rel="noopener noreferrer" aria-label={`View listing: ${job.title}`} className="btn-secondary mt-3 w-full">
+        <ExternalLink size={16} /> View listing
+      </a>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <button type="button" aria-label={`Mark interested: ${job.title}`} aria-pressed={tracked === "interested"}
+          onClick={() => onTrack(job, "interested")} className={tracked === "interested" ? "btn-primary" : "btn-secondary"}>
+          {tracked === "interested" ? <BookmarkCheck size={16} /> : <Bookmark size={16} />} Interested
+        </button>
+        <button type="button" aria-label={`Mark applied: ${job.title}`} aria-pressed={tracked === "applied"}
+          onClick={() => onTrack(job, "applied")} className={tracked === "applied" ? "btn-primary" : "btn-secondary"}>
+          <Send size={16} /> Applied
+        </button>
+      </div>
+    </article>
+  );
+}
+
 export function JobsTab({ person, onPersonChange }: { person: PersonId; onPersonChange: (p: PersonId) => void }) {
   const [states, setStates] = useState<Record<PersonId, JobsState>>(() => ({
     ankit: loadJson(keyFor("ankit"), defaultState("ankit")),
@@ -83,20 +187,28 @@ export function JobsTab({ person, onPersonChange }: { person: PersonId; onPerson
     setStates(prev => ({ ...prev, [person]: next }));
   };
 
-  const [jobs, setJobs] = useState<Job[] | null>(null);
+  const sheetSetUp = Boolean(loadSyncConfig().url);
+  const cachedJobs = sheetSetUp ? (cachedSheet()?.jobs ?? []) : [];
+  const [feedJobs, setFeedJobs] = useState<FeedJob[] | null>(null);
   const [fetchedAt, setFetchedAt] = useState("");
   const [feedError, setFeedError] = useState("");
   const [search, setSearch] = useState("");
   const [companySearch, setCompanySearch] = useState("");
   const [shown, setShown] = useState(50);
-  const [sheetJobs, setSheetJobs] = useState<SheetJob[]>([]);
+  const [sheetJobs, setSheetJobs] = useState<SheetJob[]>(cachedJobs);
+  // Sheet mode = the shared list is the primary source. Jobs added by
+  // hand while in feed mode stay in the shared-saved section below and
+  // do not switch the primary source on their own.
+  const [sheetMode, setSheetMode] = useState(cachedJobs.length > 0);
+  const [sheetPending, setSheetPending] = useState(sheetSetUp && cachedJobs.length === 0);
+  const [sheetFallback, setSheetFallback] = useState(false);
   const [sheetCompanies, setSheetCompanies] = useState<typeof COMPANIES | null>(null);
   const [newJob, setNewJob] = useState({ title: "", company: "", location: "", link: "" });
   const [addNote, setAddNote] = useState("");
 
   const applySheet = (data: { jobs: SheetJob[]; companies: unknown[] } | null) => {
     if (!data) return;
-    if (data.jobs.length > 0) setSheetJobs(data.jobs);
+    if (data.jobs.length > 0) { setSheetJobs(data.jobs); setSheetMode(true); setSheetFallback(false); }
     const comps = (data.companies as typeof COMPANIES).filter(c => c && (c.name || c.company));
     if (comps.length > 0) setSheetCompanies(comps);
     // Seed tracker from sheet statuses (union; local choices kept).
@@ -116,9 +228,18 @@ export function JobsTab({ person, onPersonChange }: { person: PersonId; onPerson
       });
     }
   };
+  const refreshSheet = (force = false) => {
+    void fetchSheet(force).then(data => {
+      applySheet(data);
+      setSheetPending(false);
+      // Set up but no shared jobs came back: feed is the fallback, and
+      // the counts line below says so plainly.
+      if (sheetSetUp && !(data && data.jobs.length > 0)) setSheetFallback(true);
+    });
+  };
   useEffect(() => {
-    applySheet(cachedSheet());
-    void fetchSheet().then(applySheet);
+    applySheet(sheetSetUp ? cachedSheet() : null);
+    refreshSheet();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -129,37 +250,49 @@ export function JobsTab({ person, onPersonChange }: { person: PersonId; onPerson
         const res = await fetch(FEED_URL);
         if (!res.ok) throw new Error(`feed returned ${res.status}`);
         const data = (await res.json()) as { fetched_at?: string; jobs?: unknown };
-        const rows = Array.isArray(data.jobs) ? (data.jobs as Partial<Job>[]) : [];
-        const clean: Job[] = rows
+        const rows = Array.isArray(data.jobs) ? (data.jobs as Partial<FeedJob>[]) : [];
+        const clean: FeedJob[] = rows
           .filter(r => r && r.title && r.url)
           .map(r => ({
             title: String(r.title ?? ""), company: String(r.company ?? ""), location: String(r.location ?? ""),
             url: String(r.url ?? ""), posted_date: String(r.posted_date ?? ""), snippet: String(r.snippet ?? ""),
             source: String(r.source ?? ""), fetched_at: String(r.fetched_at ?? ""),
           }));
-        if (!cancelled) { setJobs(clean); setFetchedAt(String(data.fetched_at ?? clean[0]?.fetched_at ?? "")); }
+        if (!cancelled) { setFeedJobs(clean); setFetchedAt(String(data.fetched_at ?? clean[0]?.fetched_at ?? "")); }
       } catch {
-        if (!cancelled) setFeedError("The live job feed could not be loaded right now. Check your connection and reopen this tab — no listings are shown rather than showing old or made-up ones. The search shortcuts below still work.");
+        if (!cancelled) setFeedError("The live job listings could not be loaded right now. Check your connection and reopen this tab — no listings are shown rather than showing old or made-up ones. The search shortcuts below still work.");
       }
     })();
     return () => { cancelled = true; };
   }, []);
 
-  const foodCount = useMemo(() => (jobs ?? []).filter(isFoodRelevant).length, [jobs]);
-  const visible = useMemo(() => {
+  const foodCount = useMemo(() => (feedJobs ?? []).filter(isFoodRelevant).length, [feedJobs]);
+  const visible = useMemo((): DisplayJob[] => {
     const q = search.trim().toLowerCase();
-    return (jobs ?? []).filter(j =>
-      (!state.foodOnly || isFoodRelevant(j))
-      && (!state.vegOnly || !looksNonVeg(j))
-      && (!q || `${j.title} ${j.company} ${j.location}`.toLowerCase().includes(q)));
-  }, [jobs, search, state.foodOnly, state.vegOnly]);
+    const matches = (j: DisplayJob) =>
+      !q || `${j.title} ${j.company} ${j.location} ${j.board} ${j.vegLabel} ${j.vetassessTier}`.toLowerCase().includes(q);
+    if (sheetMode) {
+      // Already relevance-gated: veg view filter + search only.
+      return sheetJobs.map(sheetToDisplay).filter(j => (!state.vegOnly || !j.nonVeg) && matches(j));
+    }
+    return (feedJobs ?? [])
+      .filter(j => (!state.foodOnly || isFoodRelevant(j)) && (!state.vegOnly || !looksNonVeg(j)))
+      .map(feedToDisplay)
+      .filter(matches);
+  }, [sheetMode, sheetJobs, feedJobs, search, state.foodOnly, state.vegOnly]);
 
-  const setTracker = (url: string, value: TrackerState) => {
+  const setTracker = (job: DisplayJob, value: TrackerState) => {
     const tracker = { ...state.tracker };
-    if (tracker[url] === value) delete tracker[url];
-    else tracker[url] = value;
+    if (tracker[job.link] === value) delete tracker[job.link];
+    else tracker[job.link] = value;
     update({ ...state, tracker });
-    enqueueSync({ action: "jobStatus", person, link: url, status: tracker[url] ?? "" });
+    enqueueSync({
+      action: "jobStatus", person, link: job.link, status: tracker[job.link] ?? "",
+      title: job.title, company: job.company, location: job.location,
+      board: job.board, postedDate: job.postedDate, salary: job.salary,
+      vegLabel: job.fromSheet ? job.vegLabel : "", vetassessTier: job.vetassessTier,
+      entryLevel: String(job.entryLevel ?? ""), agency: String(job.agency ?? ""),
+    });
   };
 
   const allCompanies = sheetCompanies ?? COMPANIES;
@@ -169,19 +302,29 @@ export function JobsTab({ person, onPersonChange }: { person: PersonId; onPerson
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companySearch, sheetCompanies]);
 
+  const listReady = sheetMode || feedJobs !== null;
+  const countsLine = sheetMode
+    ? `${sheetJobs.length} jobs in the shared list · showing ${visible.length}`
+      + `${state.vegOnly ? " after the vegetarian filter" : ""}${search.trim() ? " for this search" : ""}.`
+    : `Listings updated ${fetchedAt ? fmtDate(fetchedAt) : "recently"} · ${(feedJobs ?? []).length} jobs found · ${foodCount} look food-relevant · showing ${visible.length}`
+      + `${state.vegOnly ? " after the vegetarian filter" : ""}${search.trim() ? " for this search" : ""}.`
+      + `${sheetFallback ? " The shared list is empty or could not be loaded, so these live listings are shown instead." : ""}`;
+
   return (
     <div className="space-y-5">
       <section aria-label="Jobs" className="quest-banner" style={{ background: "var(--blue-bright)", boxShadow: "0 4px 0 var(--blue-dark)" }}>
         <p className="quest-kicker">Jobs · Australia</p>
         <h1 className="mt-1 text-2xl leading-tight">Food science jobs, honestly filtered.</h1>
         <p className="mt-1 text-sm font-bold leading-relaxed" style={{ opacity: .95 }}>
-          Food-relevant jobs first. Generic roles in the feed stay hidden unless you ask for them.
+          {sheetMode
+            ? "Your shared job list, with each person's own tracker."
+            : "Food-relevant jobs first. Generic roles stay hidden unless you ask for them."}
         </p>
       </section>
 
-      {jobs !== null && (
+      {listReady && (
         <div className="stat-tiles" aria-label="Job stats">
-          <div className="stat-tile"><p className="stat-value" style={{ color: "var(--blue)" }}>{foodCount}</p><p className="stat-label">Food jobs</p></div>
+          <div className="stat-tile"><p className="stat-value" style={{ color: "var(--blue)" }}>{sheetMode ? sheetJobs.length : foodCount}</p><p className="stat-label">{sheetMode ? "Shared jobs" : "Food jobs"}</p></div>
           <div className="stat-tile"><p className="stat-value" style={{ color: "var(--accent)" }}>{visible.length}</p><p className="stat-label">Showing</p></div>
           <div className="stat-tile"><p className="stat-value" style={{ color: "var(--yellow-dark)" }}>{Object.values(state.tracker).filter(v => v === "interested").length}</p><p className="stat-label">Interested</p></div>
           <div className="stat-tile"><p className="stat-value" style={{ color: "var(--purple)" }}>{Object.values(state.tracker).filter(v => v === "applied").length}</p><p className="stat-label">Applied</p></div>
@@ -191,11 +334,15 @@ export function JobsTab({ person, onPersonChange }: { person: PersonId; onPerson
       <PersonPicker person={person} onChange={onPersonChange} />
 
       <div className="space-y-2">
-        <Toggle label="Food-relevant jobs only" on={state.foodOnly}
-          hint={state.foodOnly ? "Off-target generic roles in the feed are hidden." : "Showing every job in the feed, including off-target generic roles."}
-          onChange={v => { update({ ...state, foodOnly: v }); setShown(50); }} />
+        {!sheetMode && (
+          <Toggle label="Food-relevant jobs only" on={state.foodOnly}
+            hint={state.foodOnly ? "Off-target generic roles are hidden." : "Showing every job found, including off-target generic roles."}
+            onChange={v => { update({ ...state, foodOnly: v }); setShown(50); }} />
+        )}
         <Toggle label="Vegetarian companies only" on={state.vegOnly}
-          hint="Hides listings that clearly mention meat, fish, poultry or abattoirs. Always check the listing itself."
+          hint={sheetMode
+            ? "Hides jobs labelled non-vegetarian. Mixed and unknown labels stay visible, marked on the card."
+            : "Hides listings that clearly mention meat, fish, poultry or abattoirs. Always check the listing itself."}
           onChange={v => { update({ ...state, vegOnly: v }); setShown(50); }} />
       </div>
 
@@ -209,52 +356,24 @@ export function JobsTab({ person, onPersonChange }: { person: PersonId; onPerson
         </div>
       </div>
 
-      {feedError ? (
+      {sheetPending ? (
+        <p className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm text-[var(--dim)]">Loading your shared job list…</p>
+      ) : !sheetMode && feedError ? (
         <p role="alert" className="rounded-2xl border border-dashed border-[var(--border)] p-5 text-sm leading-relaxed text-[var(--dim)]">{feedError}</p>
-      ) : jobs === null ? (
-        <p className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm text-[var(--dim)]">Loading the live job feed…</p>
+      ) : !listReady ? (
+        <p className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-sm text-[var(--dim)]">Loading the live job listings…</p>
       ) : (
         <>
-          <p className="text-xs font-semibold leading-relaxed text-[var(--dim)]">
-            Feed updated {fetchedAt ? fmtDate(fetchedAt) : "recently"} · {jobs.length} jobs in the feed · {foodCount} look food-relevant · showing {visible.length}
-            {state.vegOnly ? " after the vegetarian filter" : ""}{search.trim() ? " for this search" : ""}.
-          </p>
+          <p className="text-xs font-semibold leading-relaxed text-[var(--dim)]">{countsLine}</p>
           {visible.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-[var(--border)] p-5 text-sm leading-relaxed text-[var(--dim)]">
               No jobs match right now. Try clearing the search, or turn a filter off above.
             </p>
           ) : (
             <div className="space-y-3">
-              {visible.slice(0, shown).map(j => {
-                const tracked = state.tracker[j.url];
-                return (
-                  <article key={j.url} aria-label={`Job: ${j.title}`} className="anim-card rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                    <h2 className="font-display break-words text-base font-bold leading-snug">{j.title}</h2>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--dim)]">
-                      {j.company && <span className="flex items-center gap-1"><Building2 size={14} /> {j.company}</span>}
-                      {j.location && <span className="flex items-center gap-1"><MapPin size={14} /> {j.location}</span>}
-                    </p>
-                    {j.snippet && <p className="mt-2 break-words text-sm leading-relaxed text-[var(--dim)]">{j.snippet}</p>}
-                    <p className="mt-2 text-xs font-semibold text-[var(--dim)]">
-                      {[j.source, j.posted_date ? `Posted ${fmtDate(j.posted_date)}` : ""].filter(Boolean).join(" · ")}
-                      {looksNonVeg(j) && <span> · Mentions meat/fish/poultry</span>}
-                    </p>
-                    <a href={j.url} target="_blank" rel="noopener noreferrer" aria-label={`View listing: ${j.title}`} className="btn-secondary mt-3 w-full">
-                      <ExternalLink size={16} /> View listing
-                    </a>
-                    <div className="mt-2 grid grid-cols-2 gap-2">
-                      <button type="button" aria-label={`Mark interested: ${j.title}`} aria-pressed={tracked === "interested"}
-                        onClick={() => setTracker(j.url, "interested")} className={tracked === "interested" ? "btn-primary" : "btn-secondary"}>
-                        {tracked === "interested" ? <BookmarkCheck size={16} /> : <Bookmark size={16} />} Interested
-                      </button>
-                      <button type="button" aria-label={`Mark applied: ${j.title}`} aria-pressed={tracked === "applied"}
-                        onClick={() => setTracker(j.url, "applied")} className={tracked === "applied" ? "btn-primary" : "btn-secondary"}>
-                        <Send size={16} /> Applied
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
+              {visible.slice(0, shown).map(j => (
+                <JobCard key={j.link} job={j} tracked={state.tracker[j.link]} onTrack={setTracker} />
+              ))}
               {visible.length > shown && (
                 <button type="button" aria-label="Show more jobs" onClick={() => setShown(s => s + 50)} className="btn-secondary w-full">
                   Show more ({visible.length - shown} remaining)
@@ -265,40 +384,16 @@ export function JobsTab({ person, onPersonChange }: { person: PersonId; onPerson
         </>
       )}
 
-      <SyncSettings onRefresh={() => { void fetchSheet(true).then(applySheet); }} />
+      <SyncSettings onRefresh={() => refreshSheet(true)} />
 
-      {sheetJobs.length > 0 && (
+      {!sheetMode && sheetJobs.length > 0 && (
         <section aria-label="Shared saved jobs" className="space-y-3">
           <h2 className="font-display flex items-center gap-1.5 text-base font-bold">
             <Users size={18} style={{ color: "var(--purple)" }} /> Shared saved jobs ({sheetJobs.length})
           </h2>
-          {sheetJobs.map(j => {
-            const tracked = state.tracker[j.link];
-            return (
-              <article key={j.link} aria-label={`Saved job: ${j.title}`} className="anim-card rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                <h3 className="font-display break-words text-base font-bold leading-snug">{j.title}</h3>
-                <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[var(--dim)]">
-                  {j.company && <span className="flex items-center gap-1"><Building2 size={14} /> {j.company}</span>}
-                  {j.location && <span className="flex items-center gap-1"><MapPin size={14} /> {j.location}</span>}
-                  {j.vegLabel && <span className="flex items-center gap-1"><Leaf size={14} /> {j.vegLabel}</span>}
-                </p>
-                {j.notes && <p className="mt-2 break-words text-sm leading-relaxed text-[var(--dim)]">{j.notes}</p>}
-                <a href={j.link} target="_blank" rel="noopener noreferrer" aria-label={`View saved listing: ${j.title}`} className="btn-secondary mt-3 w-full">
-                  <ExternalLink size={16} /> View listing
-                </a>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <button type="button" aria-label={`Mark interested: ${j.title}`} aria-pressed={tracked === "interested"}
-                    onClick={() => setTracker(j.link, "interested")} className={tracked === "interested" ? "btn-primary" : "btn-secondary"}>
-                    {tracked === "interested" ? <BookmarkCheck size={16} /> : <Bookmark size={16} />} Interested
-                  </button>
-                  <button type="button" aria-label={`Mark applied: ${j.title}`} aria-pressed={tracked === "applied"}
-                    onClick={() => setTracker(j.link, "applied")} className={tracked === "applied" ? "btn-primary" : "btn-secondary"}>
-                    <Send size={16} /> Applied
-                  </button>
-                </div>
-              </article>
-            );
-          })}
+          {sheetJobs.map(sheetToDisplay).map(j => (
+            <JobCard key={j.link} job={j} tracked={state.tracker[j.link]} onTrack={setTracker} />
+          ))}
         </section>
       )}
 
