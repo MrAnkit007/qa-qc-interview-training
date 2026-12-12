@@ -1,0 +1,74 @@
+import { useState } from "react";
+import { Check, CloudUpload, RefreshCw, Settings } from "lucide-react";
+import { fetchSheet, flushQueue, loadSyncConfig, saveSyncConfig, syncStatusText, useSyncStatus } from "./hubSync";
+
+// Small sync settings section shown on the Jobs and LinkedIn tabs.
+// Paste the shared-list web address and PIN once per phone; both stay on
+// this phone only. onRefresh lets the tab reload its lists afterwards.
+export function SyncSettings({ onRefresh }: { onRefresh: () => void }) {
+  const { status, queued, configured } = useSyncStatus();
+  const [open, setOpen] = useState(false);
+  const [url, setUrl] = useState(() => loadSyncConfig().url);
+  const [pin, setPin] = useState(() => loadSyncConfig().pin);
+  const [savedNote, setSavedNote] = useState("");
+
+  const save = async () => {
+    saveSyncConfig({ url: url.trim(), pin: pin.trim() });
+    setSavedNote("Sync settings saved on this phone.");
+    await fetchSheet(true);
+    await flushQueue();
+    onRefresh();
+  };
+  const refresh = async () => {
+    await fetchSheet(true);
+    await flushQueue();
+    onRefresh();
+  };
+
+  return (
+    <section aria-label="Shared list sync" className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="flex min-w-0 items-center gap-1.5 text-sm font-bold">
+          <CloudUpload size={16} className="shrink-0 text-[var(--accent)]" />
+          <span className="break-words">{configured ? syncStatusText(status, queued) : "Shared list not set up yet"}</span>
+        </p>
+        <span className="flex shrink-0 gap-1">
+          {configured && (
+            <button type="button" aria-label="Refresh shared list" onClick={() => void refresh()} className="btn-text">
+              <RefreshCw size={16} /> Refresh
+            </button>
+          )}
+          <button type="button" aria-label="Sync settings" aria-expanded={open} onClick={() => setOpen(o => !o)} className="btn-text">
+            <Settings size={16} /> Settings
+          </button>
+        </span>
+      </div>
+      {!configured && !open && (
+        <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
+          Right now this phone uses its own saved list. Set up the shared list so progress matches on both phones.
+        </p>
+      )}
+      {open && (
+        <div className="mt-3 space-y-3">
+          <div>
+            <label htmlFor="sync-url" className="text-sm font-semibold">Shared list web address</label>
+            <input id="sync-url" aria-label="Shared list web address" value={url} onChange={e => setUrl(e.target.value)}
+              placeholder="Paste the web address here" autoComplete="off"
+              className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm outline-none" />
+          </div>
+          <div>
+            <label htmlFor="sync-pin" className="text-sm font-semibold">PIN</label>
+            <input id="sync-pin" aria-label="Sync PIN" type="password" value={pin} onChange={e => setPin(e.target.value)}
+              placeholder="PIN" autoComplete="off"
+              className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm outline-none" />
+            <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">Stored only on this phone. You only do this once per phone.</p>
+          </div>
+          <button type="button" aria-label="Save sync settings" onClick={() => void save()} className="btn-primary w-full">
+            <Check size={16} /> Save sync settings
+          </button>
+          {savedNote && <p role="status" className="text-sm font-semibold text-[var(--accent)]">{savedNote}</p>}
+        </div>
+      )}
+    </section>
+  );
+}

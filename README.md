@@ -1,78 +1,79 @@
-# Food QA QC Interview Training — static build for Netlify
+# Food Science Hub — Training, Jobs, LinkedIn
 
-Standalone static copy of the Food QA QC Interview Training space, made
-for hosting on Netlify from the private GitHub repo
-`MrAnkit007/qa-qc-interview-training`. **This folder is not the Muse
-space** (`~/workspace/ts-spaces/food-qa-qc-interview-training/`) and not
-the exact-code GitHub export (`~/workspace/qa-qc-space-github-export/`).
-It is a separate, modified copy: same content and UI, different runtime.
+One static app with three tabs, in a uniform Duolingo-style design
+(Nunito, bright green/blue/purple per tab, chunky 3D buttons, rounded
+cards, dark/light/auto theme):
 
-## What changed vs the Muse version
+- **Training** — the Food QA QC Interview Training app, unchanged
+  content and behaviour. Progress key `fq-state-v1` (plus `fq-theme`,
+  `fq-how-dismissed`), so existing progress on the same origin carries
+  over. Its own Today/Learn/Practice/Reference nav sits above the hub nav.
+- **Jobs** — live job feed with an honest food-relevance filter
+  (off-target generic roles hidden until toggled on), vegetarian-companies
+  toggle (default on for Ankit, off for Priya), per-person
+  Interested/Applied tracker, SEEK/LinkedIn search shortcuts, target
+  companies list, shared saved jobs, and add-a-job.
+- **LinkedIn** — daily-quest connect queue, one person at a time:
+  Ankit/Priya picker with separate progress, daily goal 10/15/20,
+  streak/XP tiles, Open profile, Done — Next, Skip, Back/Undo,
+  company filter, progress export/import.
 
-| | Muse space | This static build |
-|---|---|---|
-| Build | `@hatch/space-sdk` (Bun) | Vite 6 + React plugin + Tailwind 4 (`npm run build` → `dist/`) |
-| Server | Server actions + SQLite/Drizzle DB | **None.** Netlify serves static files only |
-| Database | SQLite in the space | **The visitor's browser — localStorage** |
-| Progress, quizzes, bookmarks, STAR notes | Saved server-side, synced across devices | Saved in `localStorage` key `fq-state-v1`, per device, per browser |
-| Top padding | `pt-16` (clearance for the Muse shell header) | `pt-6` (no shell header on a standalone site) |
-| Content | 15 modules / 57 lessons / ~1,370 min | Unchanged — same `src/data.ts`, `src/panel.ts`, tabs, videos, STAR stories |
-
-Everything else is untouched: Today / Learn / Practice / Reference tabs,
-dark/light/auto theme toggle, Listen (Web Speech), videos, Mock
-Interview Panel, glossary, equipment, industry playbooks.
-
-## The browser is the database — read this first
-
-- Data lives in **localStorage**, not sessionStorage. localStorage
-  persists across sessions (close the tab, come back tomorrow, progress
-  is still there). sessionStorage would be wiped when the tab closes —
-  that is why it was **not** used.
-- One key: `fq-state-v1`. It holds completed lessons + completion dates
-  (for the streak), quiz attempts (last 60), bookmarks, and notes.
-- **Per device, per browser.** Progress made on a phone does not appear
-  on a laptop, and vice versa. Clearing site data / browser storage
-  wipes it. There is no account, no login, no sync — that is the
-  trade-off for a free static host with no server.
-- If two people open the same link, each has their own progress. Nothing
-  is shared between visitors.
-
-## Deploy on Netlify
-
-[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/MrAnkit007/qa-qc-interview-training)
-
-Click the button above, connect GitHub, and import the repo. **Important: before deploying, switch the branch to `netlify-static`** — the button imports the repo's default branch (`main`), which holds the Muse space code and will not build on Netlify. The static build lives on `netlify-static`.
-
-Or deploy manually:
-2. In Netlify: Add new site → Import an existing project → GitHub → pick the repo.
-3. Build settings (Netlify auto-detects these from `netlify.toml`, but check):
-   - Build Command: `npm run build`
-   - Publish Directory: `dist`
-   - Install Command: `npm install` (default)
-   - Root Directory: repo root (if this folder is the repo root)
-4. Deploy. The live link is the `*.netlify.app` URL Netlify gives you.
-   No environment variables are needed. No server, no database to
-   provision.
-
-`netlify.toml` in this folder pins the same settings (build command
-`npm run build`, publish directory `dist`) and adds an SPA fallback
-redirect so a refresh on any route serves `index.html`.
-
-## Run locally
+## Run, build, deploy
 
 ```sh
 npm install
-npm run dev     # dev server, hot reload
-npm run build   # typecheck (tsc) + Vite build -> dist/
-npm run preview # serve the built dist/ locally
+npm run dev      # local development
+npm run build    # tsc + vite build -> dist/
+npm run preview  # serve the production build locally
 ```
 
-Requires Node 18+ (tested with Node 24). No Bun, no Muse runtime.
+Deploy: Netlify, build command `npm run build`, publish `dist/`
+(`netlify.toml` already set, with SPA fallback). No server, no env vars.
 
-## What was lost vs the Muse version
+## Data files
 
-- **Cross-device sync** — progress is per browser, not per account.
-- **Server-side streak/progress** — the streak is computed from the
-  same completion dates, but they now live in localStorage.
-- **Nothing else.** No lesson, quiz, video, STAR story or panel content
-  was removed. See `BUILD-REPORT.md` for the verification run.
+- `src/people.json` — LinkedIn queue: `{name, company, title,
+  linkedinUrl, wave, priority}` (454 people at build time; people whose
+  wave marks them for Priya are hidden from Ankit's list).
+- `src/companies.json` — target companies: `{company, wave, vegLabel,
+  products, location, website, hiringEvidence}` (139 at build time).
+- Jobs feed is fetched live in the browser from the public
+  scrapling-job-feed `latest.json`; if it cannot load, the tab says so
+  plainly and shows no listings rather than stale or invented ones.
+
+To refresh people/companies: replace the JSON file and rebuild/redeploy.
+
+## Shared-list sync (Google Sheets)
+
+Progress can sync between phones through a Google Sheet behind an Apps
+Script web app. `src/hubConfig.ts` holds `APPS_SCRIPT_URL` (empty in
+code — never commit the PIN). Each phone pastes the web-app URL and PIN
+once in the app's sync Settings (Jobs or LinkedIn tab); they are stored
+only on that phone (`hub-sync-v1`).
+
+Contract the Apps Script implements:
+
+- `GET {url}` → `{people: [{name, company, title, linkedinUrl, wave,
+  priority, ankitStatus, ankitDate, priyaStatus, priyaDate}],
+  jobs: [{title, company, location, link, vegLabel, ankitStatus,
+  priyaStatus, dateAdded, notes}], companies?: [...]}`.
+  Sheet people replace the bundled list when non-empty; sheet statuses
+  seed local progress.
+- `POST {url}` with a `text/plain` body containing JSON (avoids CORS
+  preflight): `{pin, action: "progress", person, linkedinUrl, status,
+  date}`, `{pin, action: "jobStatus", person, link, status}`,
+  `{pin, action: "addJob", job: {...}}`.
+
+Writes are optimistic and queued offline (`hub-sync-queue-v1`, stored
+without the PIN), retrying on load, on reconnect, and on Refresh. The
+app shows plain-word status: Saved / Saving… / Will sync when online /
+Using saved list on this phone.
+
+## Progress storage — read this
+
+Without sync set up, all progress lives in the phone's browser
+localStorage (`hub-linkedin-v1-ankit/priya`, `hub-jobs-v1-ankit/priya`,
+training `fq-state-v1`) and **does not sync between phones**. LinkedIn
+progress can be moved manually with Export/Import on that tab. Clearing
+site data erases local progress; the shared sheet is the durable copy
+once sync is configured.
