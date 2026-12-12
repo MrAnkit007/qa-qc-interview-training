@@ -1,4 +1,14 @@
-# Google Sheets sync — setup (one time, about 5 minutes)
+# Google Sheets sync — deployed
+
+**Live since 12 Dec 2026.** Web app URL (also the app's built-in
+default): `https://script.google.com/macros/s/AKfycbzCwuJqiIr5ROS6HlDyGW7Fwwzd0LKOqP5Z4xagPiN1svVEPWsM72vp6DUgIlE76-l-Nw/exec`
+
+Ankit and Priya: open the app, go to sync Settings on the Jobs or
+LinkedIn tab, enter the PIN once, save. Progress and job statuses then
+sync through the sheet. The PIN value is not in this repo — ask Ankit.
+
+The original setup steps are kept below for redeploying or recreating
+the script.
 
 This connects the Food Science Hub app to Ankit's Google Sheet
 ("Target Food Companies - Ankit (12 Dec 2026)") so Ankit and Priya see the
@@ -47,9 +57,10 @@ job details.
      **Advanced > Go to (project name)** and allow. This is your own
      script, running on your own Sheet.
 7. Copy the **Web app URL** it shows (ends in `/exec`).
-8. On each phone (yours and Priya's), open the app settings once and paste
-   in the **URL + PIN**. After that, progress and job statuses sync
-   through the Sheet.
+8. On each phone (yours and Priya's), open the app sync Settings once
+   and enter the **PIN** (the URL is already built into the app;
+   Settings can override it). After that, progress and job statuses
+   sync through the Sheet.
 
 Quick test: paste the Web app URL into a browser. You should see JSON
 starting with `{"ok":true,"people":[...]}`. If you see an error page,
