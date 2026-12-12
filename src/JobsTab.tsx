@@ -205,7 +205,7 @@ function sheetToJob(j: SheetJob): Job {
     vetassessTier: String(j.vetassessTier ?? ""),
     entryLevel: entry, agency: yes(j.agency) === true,
     dateFetched: String(j.dateFetched ?? j.dateAdded ?? ""),
-    snippet: String(j.snippet ?? ""), keyPoints: splitList(j.keyPoints).slice(0, 4),
+    snippet: String(j.snippet ?? "").replace(/\\n/g, " ").replace(/\s+/g, " ").trim(), keyPoints: splitList(j.keyPoints).slice(0, 4),
     dutyScore: j.dutyScore !== undefined && j.dutyScore !== "" && !Number.isNaN(duty) ? duty : null,
     dutyLabel: String(j.dutyLabel ?? ""), dutyMatched: splitList(j.dutyMatched),
     vetassessLabel: String(j.vetassessLabel ?? ""), vetassessNote: String(j.vetassessNote ?? ""),
