@@ -1,6 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap');
 @import "tailwindcss";
 @import "tailwindcss-safe-area";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /* Uniform Duolingo-style design system for the whole hub (Training, Jobs,
    LinkedIn), mirroring the Job Applications space tokens: Nunito rounded
@@ -24,7 +25,7 @@
 
 :root {
   color-scheme: light dark;
-  --bg: #FFFFFF; --surface: #FFFFFF; --surface2: #F7F7F7;
+  --bg: #FFFFFF; --surface: #FFFFFF; --surface2: #F7F7F7; --surface-alt: #F7F7F7;
   --surface-green: #D7FFB8; --surface-blue: #DDF4FF; --surface-yellow: #FFF3B0; --surface-purple: #F3E2FF;
   --text: #3C3C3C; --dim: #777777; --border: #E5E5E5;
   --accent: #46A302; --accent-bright: #58CC02; --accent-dark: #46A302; --on-accent: #FFFFFF;
@@ -41,7 +42,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #131F24; --surface: #1F2A30; --surface2: #283740;
+    --bg: #131F24; --surface: #1F2A30; --surface2: #283740; --surface-alt: #283740;
     --surface-green: #2A3D1F; --surface-blue: #1A3448; --surface-yellow: #3D3410; --surface-purple: #35204A;
     --text: #F1F7FB; --dim: #AFC6D1; --border: #37464F;
     --accent: #58CC02; --accent-bright: #58CC02; --accent-dark: #46A302; --on-accent: #FFFFFF;
@@ -53,7 +54,7 @@
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #FFFFFF; --surface: #FFFFFF; --surface2: #F7F7F7;
+  --bg: #FFFFFF; --surface: #FFFFFF; --surface2: #F7F7F7; --surface-alt: #F7F7F7;
   --surface-green: #D7FFB8; --surface-blue: #DDF4FF; --surface-yellow: #FFF3B0; --surface-purple: #F3E2FF;
   --text: #3C3C3C; --dim: #777777; --border: #E5E5E5;
   --accent: #46A302; --accent-bright: #58CC02; --accent-dark: #46A302; --on-accent: #FFFFFF;
@@ -64,7 +65,7 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #131F24; --surface: #1F2A30; --surface2: #283740;
+  --bg: #131F24; --surface: #1F2A30; --surface2: #283740; --surface-alt: #283740;
   --surface-green: #2A3D1F; --surface-blue: #1A3448; --surface-yellow: #3D3410; --surface-purple: #35204A;
   --text: #F1F7FB; --dim: #AFC6D1; --border: #37464F;
   --accent: #58CC02; --accent-bright: #58CC02; --accent-dark: #46A302; --on-accent: #FFFFFF;
@@ -166,10 +167,36 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
-/* Hub shell stacking: hub bottom nav (60px + safe area) sits below the
-   training app's own nav, which is lifted by that height. */
-.hub-training nav[aria-label="Main sections"] { bottom: calc(62px + env(safe-area-inset-bottom, 0px)); border-top-width: 2px; }
-.hub-training main { padding-bottom: 12rem; }
-.hub-training .sticky { bottom: 9.5rem; }
-.hub-training [role="dialog"] { bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px)); }
+/* Hub shell: the hub Training|Jobs|LinkedIn segmented control is a
+   sticky TOP bar, so the training app keeps the only bottom nav. */
+.hub-training nav[aria-label="Main sections"] { bottom: 0; border-top-width: 2px; }
+.hub-training main { padding-bottom: 7rem; }
+.hub-training .sticky { bottom: 5.5rem; }
+.hub-training [role="dialog"] { bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
 html, body { overflow-x: hidden; }
+
+/* ---- True-copy Job Applications components (same classes as the space) ---- */
+.card-duo { background: var(--surface); border: 2px solid var(--border); border-radius: 24px; box-shadow: 0 2px 0 var(--border); }
+.card-duo-hover { transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+.card-duo-hover:hover { transform: translateY(-2px); box-shadow: 0 4px 0 var(--border); }
+.btn-duo-primary,.btn-duo-blue,.btn-duo-ghost,.btn-duo-disabled{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:800;
+  letter-spacing:.02em;border-radius:16px;cursor:pointer;text-decoration:none;line-height:1.15;text-align:center}
+.btn-duo-primary{background:#58cc02;color:#fff;font-size:14px;text-transform:uppercase;padding:12px 20px;border:none;box-shadow:0 4px 0 #46a302;min-height:48px}
+.btn-duo-blue{background:#1cb0f6;color:#fff;font-size:14px;text-transform:uppercase;padding:12px 20px;border:none;box-shadow:0 4px 0 #1899d6;min-height:48px}
+.btn-duo-ghost{background:var(--surface);color:#1899d6;font-size:13px;padding:10px 14px;border-radius:14px;border:2px solid var(--border);box-shadow:0 3px 0 var(--border);min-height:42px}
+:root[data-theme="dark"] .btn-duo-ghost{color:#1cb0f6}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn-duo-ghost{color:#1cb0f6}}
+.btn-duo-disabled{background:var(--surface-alt);color:var(--dim);font-size:14px;text-transform:uppercase;padding:12px 20px;border:2px solid var(--border);cursor:not-allowed;min-height:48px;opacity:.8}
+.btn-duo-primary:active:not(:disabled),.btn-duo-blue:active:not(:disabled){transform:translateY(4px);box-shadow:0 0 0 transparent}
+.btn-duo-ghost:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 var(--border)}
+.btn-duo-primary:disabled,.btn-duo-blue:disabled,.btn-duo-ghost:disabled{opacity:.55}
+.pill-selected{background:#1cb0f6;color:#fff;border:2px solid #1899d6;box-shadow:0 3px 0 #1899d6;font-weight:800;border-radius:999px;padding:8px 14px;font-size:13px;min-height:40px}
+.pill-unselected{background:var(--surface);color:var(--text);border:2px solid var(--border);box-shadow:0 3px 0 var(--border);font-weight:800;border-radius:999px;padding:8px 14px;font-size:13px;min-height:40px}
+.input-duo{width:100%;border-radius:16px;border:2px solid var(--border);background:var(--surface-alt);padding:12px 16px;font-size:16px;font-weight:700;color:var(--text);outline:none}
+.input-duo::placeholder{color:var(--dim);font-weight:600}
+.input-duo:focus{border-color:#1cb0f6;background:var(--surface);box-shadow:0 0 0 3px rgba(28,176,246,.18)}
+@keyframes fetch-spin{to{transform:rotate(360deg)}}
+.fetch-spin{animation:fetch-spin 1.1s linear infinite}
+@media (prefers-reduced-motion: reduce){.fetch-spin{animation:none}}
+input[type="checkbox"]{accent-color:#58cc02;width:22px;height:22px;cursor:pointer}

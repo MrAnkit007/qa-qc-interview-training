@@ -33,6 +33,20 @@ export type SheetJob = {
   ankitStatus?: string; priyaStatus?: string;
   /** Old-shape alias of dateFetched, kept for cached payloads. */
   dateAdded?: string; notes?: string;
+  // Rich fields (true-copy parity). Present only after the Apps Script
+  // is redeployed with the extended whitelist AND the sheet backfill
+  // has run; every consumer must degrade gracefully when absent.
+  // fullDescription is deliberately NOT synced through the sheet
+  // (138 jobs x ~3.7k chars would make every GET ~500KB and blow the
+  // phone cache); snippet + keyPoints carry the card, and the full
+  // text stays in Job Applications.
+  snippet?: string; keyPoints?: string;
+  dutyScore?: string; dutyLabel?: string; dutyMatched?: string;
+  vetassessLabel?: string; vetassessNote?: string; vetassessDuties?: string;
+  sponsorship?: string; experienceReason?: string; meatReason?: string;
+  isVegFriendly?: string; hasFullDescription?: string;
+  descriptionChars?: string; descriptionFetchedAt?: string;
+  savedInSpace?: string; isExpired?: string; experienceLevel?: string;
 };
 export type SheetCompany = {
   name?: string; company?: string; vegLabel?: string; website?: string;
@@ -182,6 +196,18 @@ function sanitiseSheet(raw: unknown): SheetData | null {
       dateFetched: str(j.dateFetched ?? j.dateAdded),
       ankitStatus: str(j.ankitStatus), priyaStatus: str(j.priyaStatus),
       notes: str(j.notes),
+      snippet: str(j.snippet), keyPoints: str(j.keyPoints),
+      dutyScore: str(j.dutyScore), dutyLabel: str(j.dutyLabel),
+      dutyMatched: str(j.dutyMatched),
+      vetassessLabel: str(j.vetassessLabel), vetassessNote: str(j.vetassessNote),
+      vetassessDuties: str(j.vetassessDuties),
+      sponsorship: str(j.sponsorship), experienceReason: str(j.experienceReason),
+      meatReason: str(j.meatReason), isVegFriendly: str(j.isVegFriendly),
+      hasFullDescription: str(j.hasFullDescription),
+      descriptionChars: str(j.descriptionChars),
+      descriptionFetchedAt: str(j.descriptionFetchedAt),
+      savedInSpace: str(j.savedInSpace), isExpired: str(j.isExpired),
+      experienceLevel: str(j.experienceLevel),
     }))
     .filter(j => j.title && j.link);
   const companies = arr(r.companies) as SheetCompany[];
