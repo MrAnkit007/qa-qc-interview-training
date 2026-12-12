@@ -16,6 +16,7 @@ import { PRIYA_COURSEWORK, PRIYA_REFERENCE } from "./priya";
 import { GeksonsStoryVideoLink, GeksonsWatchStories } from "./GeksonsVideos";
 import { SajiloStoryVideoLink, SajiloWatchStories } from "./SajiloVideos";
 import { MkHillsStoryVideoLink, MkHillsWatchStories } from "./MkHillsVideos";
+import { ModuleExplainerVideo } from "./ModuleVideos";
 import factoryLineImg from "./assets/factory-line.webp";
 import labKitImg from "./assets/lab-kit.webp";
 import equipSwabKitImg from "./assets/equip-swab-kit.webp";
@@ -1245,6 +1246,8 @@ function ModuleDetail({ mod, completed, onToggle, onQuiz, bookmarks, onBookmark,
         <p className="mt-1 text-sm text-[var(--dim)]">{mod.sub}</p>
         <p className="mt-2 text-xs font-semibold">{doneCount}/{mod.lessons.length} lessons complete</p>
       </div>
+
+      <ModuleExplainerVideo modId={mod.id} modNum={mod.num} modTitle={mod.title} />
 
       {mod.id === "juicefactory" && <GeksonsWatchStories />}
       {mod.id === "sajilo" && <SajiloWatchStories />}

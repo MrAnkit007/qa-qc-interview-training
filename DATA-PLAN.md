@@ -189,3 +189,23 @@
 - Processing (client-only, no schema/action change): new `client/src/priya.ts` holds one clearly labelled "Priya's coursework — shared study material" panel per module (dashed border, "Priya can say it like this" say-it label; same plain-words/analogy/tap-to-open chunks/why-it's-done/cannot-claim style as "From your coursework", source file named in every chunk; 50 module chunks), rendered by `PriyaPanel` beside `CourseworkPanel` in `ModuleDetail`; plus 3 reference panels (nutritional assessment, public health/policy, experimental design/statistics; 9 chunks) in a new Reference → "Priya's reference" section with jump button. `CourseChunk.tag` extended with "Priya's" (her STAR bank, Module 12) and "Co-authored" (joint MATH7016 assignment chunks). Mapping followed priya-work.md: M4/M3 Nice Chicken ISO 22000 manual, M5/M7 Sample 384 + micro, M11 sensory + GF wrap workbook, M15/M9 preservation practicals, M12 Priya STAR bank, M14/M5 corrected bitter-leaf proximate, M10 stats, nutrition/public-health as reference panels.
 - Honesty rules carried in content: every Priya panel labelled Priya's coursework, never attributed to Ankit; joint Nature of Data assignment marked co-authored (Priya's individual questions not identifiable); chicken manual presented as meat FSMS study material co-submitted with Annie Lata Das, without assuming Priya's meat views and not as Ankit's product preference, with its lack of numeric critical limits stated; bitter-leaf Fe/Se proposed not done (proximate only), Store 3 protein transcription correction (28.76 not 22.76; corrected 28.81±0.62 WW, ANOVA significant, report conclusion reversed) and Store 3 identity conflict carried; omega-3 DHA formula/correlations invalid and t-tests zero-padded (raw rows only); Nature of Data Quiz 3 conclusion reversed (ratings fell); preservation practical reports conflicting and never merged (table values only); no grades claimed (none in source files). No emojis, light/dark toggle unchanged.
 - Preservation: lesson keys, order, quizzes, numbers, videos/YouTube embeds, equipment photos, bookmarks, notes, progress and the existing "From your coursework" panels untouched. Listen still plays the 57 recorded MP3s via jsDelivr with GitHub raw retry and no browser-speech fallback; the Module 3 Lesson 3 audio-mismatch disclosure stays until the parent confirms the new recording is live.
+
+### Module explainer videos embedded in all 15 modules (added 12 Dec 2026)
+- User request (verbatim): "Also run an agent swarm to create videos from the modules, uoad them on youtube as unlisted and then embed them in the modules using urls" — videos generated and uploaded by the parent agent; this edit embeds them.
+- Source: all 15 videos on YouTube as Unlisted with English subtitles published. Watch URLs used verbatim from the build request; players are `youtube-nocookie.com/embed/<id>?cc_load_policy=1&cc_lang_pref=en&rel=0` iframes (lazy-loaded, fullscreen), each labelled "Watch the module explainer" with its duration, the Unlisted note (anyone with the link can watch), and an "Open on YouTube" link:
+  - M1 Roles 7:12 — https://youtu.be/jeTP6LYKLmk
+  - M2 GMP 7:39 — https://youtu.be/QFQHOIP_8GE
+  - M3 HACCP 7:48 — https://youtu.be/PLv4_jBFzZQ
+  - M4 FSMS 7:38 — https://youtu.be/vibv1u3HIB4
+  - M5 Micro 7:25 — https://youtu.be/ruJ_5vEmsAY
+  - M6 Hazards 7:35 — https://youtu.be/DbHSPkTBpPo
+  - M7 Equipment 7:36 — https://youtu.be/d26od254uM8
+  - M8 Day on Site 7:21 — https://youtu.be/O6Eqvcvk5uw
+  - M9 Industries 8:32 — https://youtu.be/i6nPThpGI6c
+  - M10 Audits 7:18 — https://youtu.be/5yhrtfegccw
+  - M11 NPD 8:50 — https://youtu.be/86JZ9IGFe98
+  - M12 Interview 8:35 — https://youtu.be/liseizMxtB4
+  - M13 Geksons 8:41 (fictional-training label) — https://youtu.be/LKsvIoudunw
+  - M14 Sajilo 8:41 (fictional-training label) — https://youtu.be/QbXyKamVy0o
+  - M15 MK Hills 8:59 (fictional-training label) — https://youtu.be/NFf4M3gyMJM
+- Processing: new `client/src/ModuleVideos.tsx` (`MODULE_VIDEOS` map keyed by module id + `ModuleExplainerVideo`), rendered in `ModuleDetail` directly under the module header for every module — above the existing "Watch the stories" sections in Modules 13-15, whose 8 story-video embeds are untouched and explicitly called out as separate in the explainer card for those modules. No schema/action change; progress, bookmarks, notes, quizzes, coursework/Priya panels, equipment photos and MP3 Listen (jsDelivr with GitHub raw retry, no browser speech) untouched. The Module 3 Lesson 3 audio-mismatch disclosure stays until the parent confirms the new recording is live.
