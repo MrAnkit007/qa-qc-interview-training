@@ -51,30 +51,28 @@ const EQUIP_PHOTOS: Record<string, { src: string; alt: string; credit: string }>
   "Environmental Swab Kit": { src: equipSwabKitImg, alt: "Real photo of a sponge-stick environmental sampling kit in a sealed bag — sponge stick, specimen cup and sample labels", credit: "Photo: U.S. EPA (EPA/600/R-21/051) — non-commercial educational use; original context is emergency-response sampling, not a food factory, though the kit is the same type used in food-plant environmental monitoring" },
 };
 
+// Equipment photo with a graceful fallback: if a hotlinked source ever
+// fails, show a quiet placeholder (keeping the caption and credit) instead
+// of a broken-image icon.
+function EquipPhoto({ name, what, photo }: { name: string; what: string; photo: { src: string; alt: string; credit: string } }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <figure className="mt-3">
+      {failed ? (
+        <div role="img" aria-label={photo.alt} className="flex w-full items-center justify-center rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface2)] px-4 text-center text-sm text-[var(--dim)]" style={{ aspectRatio: "16 / 9" }}>
+          Photo couldn't load right now — {name}
+        </div>
+      ) : (
+        <img src={photo.src} alt={photo.alt} loading="lazy" onError={() => setFailed(true)} className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface2)] object-contain" style={{ aspectRatio: "16 / 9" }} />
+      )}
+      <figcaption className="mt-1.5 text-xs text-[var(--dim)]">Real photo: {name} — used for {what.charAt(0).toLowerCase() + what.slice(1)}. {photo.credit}</figcaption>
+    </figure>
+  );
+}
+
 const ALL_TERMS: GlossaryEntry[] = [...GLOSSARY, ...GLOSSARY_B];
 
-
 type Tab = "today" | "path" | "practice" | "reference";
-
-// Split lesson text into short utterances — long single utterances are cut
-// off by speechSynthesis on iOS Safari and Chrome, so we queue sentence-sized
-// chunks (kept under ~220 chars) instead.
-function chunkText(text: string): string[] {
-  const cleaned = text.replace(/\s+/g, " ").trim();
-  if (!cleaned) return [];
-  const sentences = cleaned.match(/[^.!?]+[.!?]+["']?|[^.!?]+$/g) ?? [cleaned];
-  const chunks: string[] = [];
-  let cur = "";
-  for (const s of sentences) {
-    const t = s.trim();
-    if (!t) continue;
-    if (cur && (cur + " " + t).length > 220) { chunks.push(cur.trim()); cur = t; }
-    else { cur = cur ? cur + " " + t : t; }
-    while (cur.length > 260) { chunks.push(cur.slice(0, 260).trim()); cur = cur.slice(260).trim(); }
-  }
-  if (cur.trim()) chunks.push(cur.trim());
-  return chunks;
-}
 
 // Numbers count up when they change (progress %, lessons done, quiz score).
 // Interruptible: a new value restarts the tween from the current shown
@@ -101,35 +99,30 @@ function CountUp({ value, suffix = "" }: { value: number; suffix?: string }) {
 
 // Recorded lesson audio (Hannah voice) hosted in the public training repo.
 // File name: m<NN>-<slug>-<lesson position>.mp3 — e.g. Module 4 lesson 3 is
-// m04-fsms-3.mp3. Modules 1–5 are uploaded; the rest are still landing, so a
-// missing file falls back to the browser voice (see speakLesson below).
+// m04-fsms-3.mp3. All 57 recordings (Modules 1–15) are uploaded and were
+// re-verified 12 Dec 2026: every file returns 200 audio/mpeg on both hosts
+// below. Listen plays ONLY these recordings — there is no browser-voice
+// (speechSynthesis) path anywhere in the app. If a load fails, speakLesson
+// retries on the second host, then shows a retry error instead of silently
+// switching voices.
 const AUDIO_SLUGS: Record<number, string> = {
   1: "roles", 2: "gmp", 3: "haccp", 4: "fsms", 5: "micro", 6: "haz",
   7: "eq", 8: "day", 9: "ind", 10: "aud", 11: "npd", 12: "int",
   13: "juiceco", 14: "sajilo", 15: "mkhills",
 };
 
-function lessonAudioUrl(mod: Module, lesson: Lesson): string | null {
+// Same file, two hosts: jsDelivr's CDN first (faster on mobile networks,
+// range requests supported), GitHub raw as the automatic retry.
+function lessonAudioUrls(mod: Module, lesson: Lesson): string[] {
   const slug = AUDIO_SLUGS[mod.num];
   const idx = mod.lessons.findIndex(l => l.key === lesson.key);
-  if (!slug || idx < 0) return null;
+  if (!slug || idx < 0) return [];
   const nn = String(mod.num).padStart(2, "0");
-  return `https://raw.githubusercontent.com/MrAnkit007/qa-qc-interview-training/main/audio/m${nn}-${slug}-${idx + 1}.mp3`;
-}
-
-function lessonSpeechChunks(lesson: Lesson): string[] {
-  const simple = LESSON_SIMPLE[lesson.key];
-  const hook = LESSON_HOOK[lesson.key];
-  const parts: string[] = [
-    lesson.title,
-    ...(simple ? [`In plain words. ${simple}`] : []),
-    ...(hook ? [`Picture it like this. ${hook}`] : []),
-    ...lesson.body,
-    ...lesson.bullets,
-    `How a 5-year person says it. ${lesson.pro}`,
+  const file = `audio/m${nn}-${slug}-${idx + 1}.mp3`;
+  return [
+    `https://cdn.jsdelivr.net/gh/MrAnkit007/qa-qc-interview-training@main/${file}`,
+    `https://raw.githubusercontent.com/MrAnkit007/qa-qc-interview-training/main/${file}`,
   ];
-  if (lesson.trap) parts.push(`Interview trap. ${lesson.trap}`);
-  return parts.flatMap(chunkText);
 }
 
 // Long lesson paragraphs are walls of text — hard for a tired reader. Split
@@ -809,11 +802,12 @@ function MkHillsStories({ completed, onToggle }: {
 // step of every lesson.
 const LESSON_STEP_NAMES = ["In plain words", "Picture it like this", "The detail", "Say it like a 5-year person", "Quick check"];
 
-function LessonStepper({ lesson, index, mod, done, onToggle, bookmarks, onBookmark, speakingKey, isPaused, listenSupported, rate, speakLesson, stopSpeech, togglePause, changeRate, onTerm, onClose, onNextLesson }: {
+function LessonStepper({ lesson, index, mod, done, onToggle, bookmarks, onBookmark, speakingKey, isPaused, isLoading, listenError, listenSupported, rate, speakLesson, stopSpeech, togglePause, changeRate, onTerm, onClose, onNextLesson }: {
   lesson: Lesson; index: number; mod: Module; done: boolean;
   onToggle: (key: string, moduleId: string, done: boolean) => void;
   bookmarks: Set<string>; onBookmark: (key: string, type: string, on: boolean) => void;
-  speakingKey: string | null; isPaused: boolean; listenSupported: boolean; rate: number;
+  speakingKey: string | null; isPaused: boolean; isLoading: boolean;
+  listenError: string | null; listenSupported: boolean; rate: number;
   speakLesson: (lesson: Lesson, rateOverride?: number) => void; stopSpeech: () => void; togglePause: () => void;
   changeRate: (next: number, lesson: Lesson, isActive: boolean) => void;
   onTerm: (g: GlossaryEntry) => void; onClose: () => void; onNextLesson: (() => void) | null;
@@ -972,16 +966,27 @@ function LessonStepper({ lesson, index, mod, done, onToggle, bookmarks, onBookma
           </button>
         ) : (
           <>
-            <span aria-live="polite" className="flex items-center gap-1.5 text-xs font-bold text-[var(--accent)]"><Volume2 size={14} /> {isPaused ? "Paused" : "Playing…"}</span>
-            <button type="button" aria-label={isPaused ? `Resume listening to lesson: ${lesson.title}` : `Pause listening to lesson: ${lesson.title}`} onClick={togglePause}
-              className="flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 font-display text-xs font-bold text-[var(--on-accent)]">
-              {isPaused ? <Play size={14} /> : <Pause size={14} />} {isPaused ? "Resume" : "Pause"}
-            </button>
+            <span aria-live="polite" className="flex items-center gap-1.5 text-xs font-bold text-[var(--accent)]"><Volume2 size={14} /> {isLoading ? "Loading recording…" : isPaused ? "Paused" : "Playing…"}</span>
+            {!isLoading && (
+              <button type="button" aria-label={isPaused ? `Resume listening to lesson: ${lesson.title}` : `Pause listening to lesson: ${lesson.title}`} onClick={togglePause}
+                className="flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 font-display text-xs font-bold text-[var(--on-accent)]">
+                {isPaused ? <Play size={14} /> : <Pause size={14} />} {isPaused ? "Resume" : "Pause"}
+              </button>
+            )}
             <button type="button" aria-label={`Stop listening to lesson: ${lesson.title}`} onClick={stopSpeech}
               className="flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 font-display text-xs font-bold">
               <Square size={13} /> Stop
             </button>
           </>
+        )}
+        {listenSupported && !isActive && listenError === lesson.key && (
+          <p role="alert" className="flex w-full flex-wrap items-center gap-2 text-xs font-semibold" style={{ color: "var(--red)" }}>
+            The recording couldn&rsquo;t load — check your connection, then try again.
+            <button type="button" aria-label={`Retry listening to lesson: ${lesson.title}`} onClick={() => speakLesson(lesson)}
+              className="flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-display text-xs font-bold text-[var(--text)]">
+              <RotateCcw size={13} /> Retry
+            </button>
+          </p>
         )}
         {listenSupported && (
           <label className="flex items-center gap-1 text-xs font-semibold text-[var(--dim)]">
@@ -1020,12 +1025,14 @@ function ModuleDetail({ mod, completed, onToggle, onQuiz, bookmarks, onBookmark,
   initialLessonKey?: string | null;
 }) {
   const doneCount = mod.lessons.filter(l => completed.has(l.key)).length;
-  const speechSupported = typeof window !== "undefined" && "speechSynthesis" in window;
-  // Listen plays the recorded MP3 first, so it works even where the browser
-  // voice doesn't; speechSynthesis is only the fallback for missing files.
+  // Listen plays the recorded MP3 only — no browser voice anywhere. A failed
+  // load retries on the second host, then surfaces a retry error.
   const listenSupported = typeof window !== "undefined" && typeof Audio !== "undefined";
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
   const [isPaused, setIsPaused] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  // Lesson key whose recording failed to load on both hosts.
+  const [listenError, setListenError] = useState<string | null>(null);
   const [rate, setRate] = useState(1);
   const [activeTerm, setActiveTerm] = useState<GlossaryEntry | null>(null);
   // Phase 2 sub-nav: Lessons | Stories (company modules only) | STAR builder.
@@ -1041,163 +1048,119 @@ function ModuleDetail({ mod, completed, onToggle, onQuiz, bookmarks, onBookmark,
   }, [initialLessonKey]);
   const openLessonIdx = mod.lessons.findIndex(l => l.key === openLessonKey);
   const openLesson = openLessonIdx >= 0 ? mod.lessons[openLessonIdx]! : null;
-  const utterancesRef = useRef<SpeechSynthesisUtterance[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  // Which engine is playing right now: the recorded MP3, or the browser
-  // voice fallback. Pause / speed controls route by this.
-  const modeRef = useRef<"mp3" | "tts" | null>(null);
   const pausedRef = useRef(false);
   const sessionRef = useRef(0);
 
   const stopAudio = () => {
     const audio = audioRef.current;
     if (!audio) return;
-    // Clear handlers first so stopping never triggers the TTS fallback.
+    // Clear handlers first so stopping never triggers the retry path.
     audio.onended = null;
     audio.onerror = null;
+    audio.onplaying = null;
     audio.pause();
   };
 
   const stopSpeech = () => {
     sessionRef.current += 1;
-    utterancesRef.current = [];
-    modeRef.current = null;
     pausedRef.current = false;
     stopAudio();
-    if (speechSupported) window.speechSynthesis.cancel();
     setSpeakingKey(null);
     setIsPaused(false);
+    setIsLoading(false);
   };
 
-  // Browser-voice fallback: used only when a lesson's recording is missing
-  // or fails to load (Modules 6–15 are still being uploaded).
-  const speakWithTts = (lesson: Lesson, useRate: number) => {
-    if (!speechSupported) { setSpeakingKey(null); setIsPaused(false); modeRef.current = null; return; }
-    stopAudio();
-    window.speechSynthesis.cancel();
-    sessionRef.current += 1;
-    const session = sessionRef.current;
-    const chunks = lessonSpeechChunks(lesson);
-    if (chunks.length === 0) { setSpeakingKey(null); setIsPaused(false); modeRef.current = null; return; }
-    const voices = window.speechSynthesis.getVoices();
-    const voice = voices.find(v => v.lang === "en-AU") ?? voices.find(v => v.lang.startsWith("en")) ?? null;
-    const utterances = chunks.map((chunk, idx) => {
-      const u = new SpeechSynthesisUtterance(chunk);
-      u.rate = useRate;
-      u.lang = "en-AU";
-      if (voice) u.voice = voice;
-      if (idx === chunks.length - 1) {
-        u.onend = () => {
-          if (sessionRef.current === session) { setSpeakingKey(null); setIsPaused(false); pausedRef.current = false; modeRef.current = null; utterancesRef.current = []; }
-        };
-      }
-      u.onerror = (e) => {
-        if (e.error === "interrupted" || e.error === "canceled") return;
-        if (sessionRef.current === session) { setSpeakingKey(null); setIsPaused(false); pausedRef.current = false; modeRef.current = null; utterancesRef.current = []; }
-      };
-      return u;
-    });
-    // Keep a reference — Chrome can garbage-collect unreferenced utterances mid-speech.
-    utterancesRef.current = utterances;
-    modeRef.current = "tts";
-    pausedRef.current = false;
-    setSpeakingKey(lesson.key);
-    setIsPaused(false);
-    utterances.forEach(u => window.speechSynthesis.speak(u));
-  };
-
-  // Primary path: play the lesson's recorded MP3. If it fails to load or
-  // play (file not uploaded yet, offline), fall back to the browser voice
-  // for that lesson so Listen always works.
+  // Play the lesson's recorded MP3. Tries the CDN host first; if that load
+  // fails (network drop, host hiccup), retries once on GitHub raw. If both
+  // fail, Listen shows a retry error — it never switches to a browser voice.
   const speakLesson = (lesson: Lesson, rateOverride?: number) => {
     if (!listenSupported) return;
     // Starting a lesson always stops whatever is currently playing.
     stopAudio();
-    if (speechSupported) window.speechSynthesis.cancel();
-    utterancesRef.current = [];
     sessionRef.current += 1;
     const session = sessionRef.current;
     const useRate = rateOverride ?? rate;
-    const url = lessonAudioUrl(mod, lesson);
-    if (!url) { speakWithTts(lesson, useRate); return; }
+    const urls = lessonAudioUrls(mod, lesson);
+    if (urls.length === 0) { setListenError(lesson.key); return; }
     const audio = audioRef.current ?? new Audio();
     audioRef.current = audio;
-    let fellBack = false;
-    const fallback = () => {
-      if (fellBack || sessionRef.current !== session || pausedRef.current) return;
-      fellBack = true;
-      speakWithTts(lesson, useRate);
-    };
-    audio.onended = () => {
-      if (sessionRef.current === session) { setSpeakingKey(null); setIsPaused(false); pausedRef.current = false; modeRef.current = null; }
-    };
-    audio.onerror = fallback;
-    audio.preload = "auto";
-    audio.src = url;
-    audio.playbackRate = useRate;
-    modeRef.current = "mp3";
     pausedRef.current = false;
+    setListenError(null);
     setSpeakingKey(lesson.key);
     setIsPaused(false);
-    audio.play().catch((err: unknown) => {
-      // AbortError just means pause/stop interrupted the load — not a
-      // missing file, so don't fall back for it.
-      if (err instanceof DOMException && err.name === "AbortError") return;
-      fallback();
-    });
+    setIsLoading(true);
+
+    const fail = () => {
+      if (sessionRef.current !== session) return;
+      stopAudio();
+      setSpeakingKey(null);
+      setIsPaused(false);
+      setIsLoading(false);
+      setListenError(lesson.key);
+    };
+
+    const attempt = (urlIndex: number) => {
+      const url = urls[urlIndex];
+      if (!url) { fail(); return; }
+      let settled = false;
+      const retryOrFail = () => {
+        if (settled || sessionRef.current !== session || pausedRef.current) return;
+        settled = true;
+        if (urlIndex + 1 < urls.length) attempt(urlIndex + 1);
+        else fail();
+      };
+      audio.onplaying = () => {
+        if (sessionRef.current === session) setIsLoading(false);
+      };
+      audio.onended = () => {
+        if (sessionRef.current === session) {
+          setSpeakingKey(null); setIsPaused(false); setIsLoading(false); pausedRef.current = false;
+        }
+      };
+      audio.onerror = retryOrFail;
+      audio.preload = "auto";
+      audio.src = url;
+      audio.playbackRate = useRate;
+      audio.play().catch((err: unknown) => {
+        // AbortError just means pause/stop interrupted the load — not a
+        // failed file, so don't retry for it.
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        retryOrFail();
+      });
+    };
+    attempt(0);
   };
 
   const togglePause = () => {
-    if (!speakingKey) return;
-    if (modeRef.current === "mp3" && audioRef.current) {
-      const audio = audioRef.current;
-      if (isPaused) {
-        pausedRef.current = false;
-        setIsPaused(false);
-        audio.play().catch(() => { /* load failure already fell back via onerror */ });
-      } else {
-        pausedRef.current = true;
-        audio.pause();
-        setIsPaused(true);
-      }
-      return;
+    if (!speakingKey || !audioRef.current) return;
+    const audio = audioRef.current;
+    if (isPaused) {
+      pausedRef.current = false;
+      setIsPaused(false);
+      audio.play().catch(() => { /* a load failure already surfaced as a retry error */ });
+    } else {
+      pausedRef.current = true;
+      audio.pause();
+      setIsPaused(true);
     }
-    if (!speechSupported) return;
-    if (isPaused) { window.speechSynthesis.resume(); pausedRef.current = false; setIsPaused(false); }
-    else { window.speechSynthesis.pause(); pausedRef.current = true; setIsPaused(true); }
   };
 
-  const changeRate = (next: number, lesson: Lesson, isActive: boolean) => {
+  const changeRate = (next: number, _lesson: Lesson, isActive: boolean) => {
     setRate(next);
-    if (!isActive) return;
-    if (modeRef.current === "mp3" && audioRef.current) {
-      // The recording just speeds up / slows down in place — no restart.
-      audioRef.current.playbackRate = next;
-    } else {
-      // Browser voice can't change speed mid-utterance, so restart it at
-      // the new rate (staying on the fallback — the MP3 already failed).
-      speakWithTts(lesson, next);
-    }
+    // The recording just speeds up / slows down in place — no restart.
+    if (isActive && audioRef.current) audioRef.current.playbackRate = next;
   };
 
   // Stop playback when the module changes or the learner navigates away
   // (back to the path, another tab, or closes the module).
   useEffect(() => {
-    const warm = () => { if (speechSupported) window.speechSynthesis.getVoices(); };
-    warm();
-    if (speechSupported) window.speechSynthesis.addEventListener?.("voiceschanged", warm);
     return () => {
-      if (speechSupported) {
-        window.speechSynthesis.removeEventListener?.("voiceschanged", warm);
-        window.speechSynthesis.cancel();
-      }
       sessionRef.current += 1;
-      modeRef.current = null;
       pausedRef.current = false;
       const audio = audioRef.current;
-      if (audio) { audio.onended = null; audio.onerror = null; audio.pause(); }
+      if (audio) { audio.onended = null; audio.onerror = null; audio.onplaying = null; audio.pause(); }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mod.id]);
   return (
     <div className="space-y-6">
@@ -1306,7 +1269,7 @@ function ModuleDetail({ mod, completed, onToggle, onQuiz, bookmarks, onBookmark,
               lesson={openLesson} index={openLessonIdx} mod={mod}
               done={completed.has(openLesson.key)}
               onToggle={onToggle} bookmarks={bookmarks} onBookmark={onBookmark}
-              speakingKey={speakingKey} isPaused={isPaused} listenSupported={listenSupported} rate={rate}
+              speakingKey={speakingKey} isPaused={isPaused} isLoading={isLoading} listenError={listenError} listenSupported={listenSupported} rate={rate}
               speakLesson={speakLesson} stopSpeech={stopSpeech} togglePause={togglePause} changeRate={changeRate}
               onTerm={setActiveTerm}
               onClose={() => setOpenLessonKey(null)}
@@ -2144,12 +2107,7 @@ export function App() {
                       </div>
                     </div>
                     <p className="mt-1 text-sm">{e.what}</p>
-                    {photo && (
-                      <figure className="mt-3">
-                        <img src={photo.src} alt={photo.alt} loading="lazy" className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface2)] object-contain" style={{ aspectRatio: "16 / 9" }} />
-                        <figcaption className="mt-1.5 text-xs text-[var(--dim)]">Real photo: {e.name} — used for {e.what.charAt(0).toLowerCase() + e.what.slice(1)}. {photo.credit}</figcaption>
-                      </figure>
-                    )}
+                    {photo && <EquipPhoto name={e.name} what={e.what} photo={photo} />}
                     <dl className="mt-2 space-y-1.5 text-sm leading-relaxed">
                       <div><dt className="inline font-semibold">How it works: </dt><dd className="inline text-[var(--dim)]">{e.principle}</dd></div>
                       <div><dt className="inline font-semibold">Used in: </dt><dd className="inline text-[var(--dim)]">{e.usedIn}</dd></div>

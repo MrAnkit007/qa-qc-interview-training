@@ -176,3 +176,22 @@ photos):
   no page errors. Actual MP3 playback not confirmable in the sandbox.
 - Known remaining divergence (not audio, out of scope here): the live
   space's `EquipPhoto` onError placeholder is not yet in this static copy.
+
+## Sync 2026-12-12 — browser-voice fallback removed, recordings only
+
+- `src/App.tsx` re-mirrored from the live space: the speechSynthesis
+  fallback is deleted entirely. Listen plays only the Hannah MP3,
+  loading from jsDelivr's CDN
+  (`https://cdn.jsdelivr.net/gh/MrAnkit007/qa-qc-interview-training@main/audio/...`)
+  with one automatic retry on GitHub raw, a "Loading recording…" state,
+  and an inline retry error if both hosts fail. This sync also brings
+  the live space's `EquipPhoto` onError placeholder into the static
+  copy (previously live-only). Static conversion preserved: no SDK
+  imports, localStorage `src/api.ts`, bottom nav at `bottom-0`.
+- `DATA-PLAN.md` refreshed from the live space.
+- `npm run build` succeeds; bundle contains the jsDelivr URL and
+  "Loading recording", zero `speechSynthesis`. Headless Chromium at
+  390px: 4 tabs render, 0px overflow, no page errors; Module 1
+  Lesson 1 Listen requested `m01-roles-1.mp3` from jsDelivr first and
+  retried on raw.githubusercontent.com (both blocked by the sandbox
+  proxy, exercising the retry). Actual playback not confirmable here.
