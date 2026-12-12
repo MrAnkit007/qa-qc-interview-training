@@ -18,6 +18,7 @@ never commit filled-in personal profiles or private notes here.
 | `linkedin/people.json` / `people.csv` | 454 people to connect with, across 109 companies. Fields are ONLY `name`, `company`, `title`, `linkedinUrl`, `wave`, `priority` |
 | `linkedin/README.md` | How the people list was built and how to update it |
 | `jobs-data/companies.json` | 139 target companies: company, wave, veg label, products, location, website, hiring evidence (no email addresses) |
+| `jobs-sync/` (main branch) | Script that appends newly fetched jobs to the Google Sheet Jobs tab, deduped by Listing URL; existing rows and statuses are never touched |
 | branch `netlify-static` | The integrated static app with three tabs — Training, Jobs, LinkedIn — deployed on Netlify. This is the phone-friendly daily-use app |
 
 ## The three tabs (netlify-static app)
@@ -25,11 +26,16 @@ never commit filled-in personal profiles or private notes here.
 - **Training** — the existing QA/QC interview training (15 modules,
   57 lessons, Priya's coursework panels, lesson audio, story videos).
   Progress is stored on the device.
-- **Jobs** — live job listings from the public Scrapling feed
-  (`MrAnkit007/scrapling-job-feed`, `latest.json`), food-filtered by
-  default, plus target companies and search shortcuts. Each person
+- **Jobs** — reads the shared Google Sheet Jobs tab first (the
+  fetched-jobs database described below) when sync is set up; if the
+  sheet is empty or unreachable it falls back to live listings from the
+  public Scrapling feed (`MrAnkit007/scrapling-job-feed`,
+  `latest.json`), food-filtered by default, and says so on screen.
+  Plus target companies and search shortcuts. Each person
   (Ankit / Priya) has their own Interested / Applied tracker and their
-  own vegetarian-only toggle.
+  own vegetarian-only toggle (default ON for Ankit, OFF for Priya).
+  Cards show board, posted date, salary when present, and veg label /
+  VETASSESS tier / entry-level / agency chips.
 - **LinkedIn** — a daily connect queue through the 454 people. Pick
   Ankit or Priya, pick a daily goal (10 / 15 / 20), tap
   **Open LinkedIn profile**, send the connection request in the LinkedIn
@@ -64,7 +70,8 @@ never commit filled-in personal profiles or private notes here.
    run a Job Applications space for Priya with her own profile filled in
    locally (placeholders in the code must be replaced with her real
    details in her copy only — never pushed back here).
-3. Pull current listings from the Scrapling feed
+3. Current listings live in the Google Sheet Jobs tab (see below).
+   Without sheet access, pull them from the Scrapling feed
    `https://raw.githubusercontent.com/MrAnkit007/scrapling-job-feed/main/latest.json`
    (fields: title, company, location, url, posted_date, snippet, source,
    fetched_at), food-filter them, and respect each person's vegetarian
@@ -109,8 +116,17 @@ her Google email, which is not in this repo). Tabs:
   **never share this sheet as anyone-with-the-link public**.
 - **Progress** — one row per person (454), keyed by LinkedIn URL, with
   Ankit status/date and Priya status/date. This is what the app syncs.
-- **Jobs** — shared job tracker (title, company, location, link, veg
-  label, Ankit/Priya status, date added, notes).
+- **Jobs** — the fetched-jobs database: Title | Company | Location |
+  Board/Source | Posted date | Salary | Veg label | VETASSESS tier |
+  Entry-level | Agency | Listing URL | Date fetched | Ankit status |
+  Priya status | Notes. Seeded with 138 relevance-gated jobs and kept
+  current by the append-only sync script in `jobs-sync/` (main
+  branch), deduped by Listing URL — existing rows, statuses and notes
+  are never overwritten. Veg and non-veg jobs are both stored; the veg
+  label is a view filter in the app (non-veg hidden only while a
+  person's vegetarian toggle is on; mixed/unknown stay visible and
+  labelled), not a storage filter. The app reads this tab first via
+  the Apps Script, then falls back to the Scrapling feed.
 
 The phone app never reads the sheet directly. It talks to a small Google
 Apps Script web app bound to the sheet (code in `google-sheets/Code.gs`,
@@ -128,7 +144,9 @@ deploy steps in `google-sheets/README.md`):
 
 Terry (or Priya's Muse, with sheet access) can update the sheet through
 the Google Sheets connector: add new people rows to Progress (LinkedIn
-URL, name, company, title, wave, priority), new companies to Companies,
-and tracked jobs to Jobs — the app picks them up on refresh. Keep the
-same columns, never add contact emails to Progress/Jobs, and never make
-the sheet public.
+URL, name, company, title, wave, priority) and new companies to
+Companies — the app picks them up on refresh. New fetched jobs go in
+through the `jobs-sync/` script (append-only, deduped by Listing URL),
+not by rewriting the Jobs tab. Keep the same columns, never add contact
+details to Progress/Jobs, and never make the sheet public. The sheet's
+own ID is not in this repo and must stay out of it.

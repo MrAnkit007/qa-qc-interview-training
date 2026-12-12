@@ -15,9 +15,13 @@ var PROGRESS_HEADERS = [
   'Ankit status', 'Ankit date', 'Priya status', 'Priya date', 'Notes'
 ];
 
+// Jobs tab = fetched-jobs database (seeded jobs are already
+// relevance-gated; veg and non-veg rows are both stored, and the veg
+// label is a view filter in the app). Deduped by Listing URL.
 var JOBS_HEADERS = [
-  'Title', 'Company', 'Location', 'Link', 'Veg label',
-  'Ankit status', 'Priya status', 'Date added', 'Notes'
+  'Title', 'Company', 'Location', 'Board/Source', 'Posted date',
+  'Salary', 'Veg label', 'VETASSESS tier', 'Entry-level', 'Agency',
+  'Listing URL', 'Date fetched', 'Ankit status', 'Priya status', 'Notes'
 ];
 
 // Whitelist: output field -> accepted header names (lowercase).
@@ -34,15 +38,24 @@ var PERSON_FIELDS = {
   priyaDate: ['priya date']
 };
 
+// Whitelist only. The 'link' / 'date added' aliases keep an old-shape
+// Jobs tab (Link / Date added headers) readable; new tabs use
+// 'Listing URL' / 'Date fetched'.
 var JOB_FIELDS = {
   title: ['title', 'job title'],
   company: ['company'],
   location: ['location'],
-  link: ['link', 'url', 'job link'],
+  board: ['board/source', 'board', 'source'],
+  postedDate: ['posted date', 'posted'],
+  salary: ['salary'],
   vegLabel: ['veg label', 'veg'],
+  vetassessTier: ['vetassess tier'],
+  entryLevel: ['entry-level', 'entry level'],
+  agency: ['agency'],
+  link: ['listing url', 'link', 'url', 'job link'],
+  dateFetched: ['date fetched', 'date added'],
   ankitStatus: ['ankit status'],
   priyaStatus: ['priya status'],
-  dateAdded: ['date added'],
   notes: ['notes']
 };
 
@@ -193,17 +206,9 @@ function handleJobStatus_(body) {
 
   var sheet = ensureSheet_('Jobs', JOBS_HEADERS);
   var map = headerMap_(sheet);
-  var rowNum = findRow_(sheet, map['link'], link);
+  var rowNum = findJobRow_(sheet, map, link);
   if (rowNum === -1) {
-    rowNum = appendJobRow_(sheet, map, {
-      title: body.title || job.title || '',
-      company: body.company || job.company || '',
-      location: body.location || job.location || '',
-      link: link,
-      vegLabel: body.vegLabel || job.vegLabel || '',
-      dateAdded: body.dateAdded || job.dateAdded || today_(),
-      notes: body.notes || job.notes || ''
-    });
+    rowNum = appendJobRow_(sheet, map, jobFromBody_(body, job, link));
   }
   sheet.getRange(rowNum, map[person + ' status'] + 1).setValue(String(body.status || ''));
   return { ok: true, action: 'jobStatus', row: rowNum };
@@ -214,19 +219,44 @@ function handleAddJob_(body) {
   var link = String(job.link || '').trim();
   var sheet = ensureSheet_('Jobs', JOBS_HEADERS);
   var map = headerMap_(sheet);
-  if (link && findRow_(sheet, map['link'], link) !== -1) {
+  if (link && findJobRow_(sheet, map, link) !== -1) {
     return { ok: true, action: 'addJob', duplicate: true };
   }
-  var rowNum = appendJobRow_(sheet, map, {
-    title: job.title || '',
-    company: job.company || '',
-    location: job.location || '',
-    link: link,
-    vegLabel: job.vegLabel || '',
-    dateAdded: job.dateAdded || today_(),
-    notes: job.notes || ''
-  });
+  var rowNum = appendJobRow_(sheet, map, jobFromBody_({}, job, link));
   return { ok: true, action: 'addJob', row: rowNum };
+}
+
+function jobFromBody_(body, job, link) {
+  function pick(field) {
+    var v = body[field] !== undefined && body[field] !== '' ? body[field] : job[field];
+    return v === undefined || v === null ? '' : v;
+  }
+  return {
+    title: pick('title'),
+    company: pick('company'),
+    location: pick('location'),
+    board: pick('board'),
+    postedDate: pick('postedDate'),
+    salary: pick('salary'),
+    vegLabel: pick('vegLabel'),
+    vetassessTier: pick('vetassessTier'),
+    entryLevel: pick('entryLevel'),
+    agency: pick('agency'),
+    link: link,
+    dateFetched: pick('dateFetched') || pick('dateAdded') || today_(),
+    notes: pick('notes')
+  };
+}
+
+/** Match a job by Listing URL, falling back to the old Link header. */
+function findJobRow_(sheet, map, link) {
+  var cols = [map['listing url'], map['link']];
+  for (var i = 0; i < cols.length; i++) {
+    if (cols[i] === undefined) continue;
+    var rowNum = findRow_(sheet, cols[i], link);
+    if (rowNum !== -1) return rowNum;
+  }
+  return -1;
 }
 
 function appendJobRow_(sheet, map, job) {
@@ -234,9 +264,18 @@ function appendJobRow_(sheet, map, job) {
   setCell_(row, map, 'title', job.title);
   setCell_(row, map, 'company', job.company);
   setCell_(row, map, 'location', job.location);
-  setCell_(row, map, 'link', job.link);
+  setCell_(row, map, 'board/source', job.board);
+  setCell_(row, map, 'posted date', job.postedDate);
+  setCell_(row, map, 'salary', job.salary);
   setCell_(row, map, 'veg label', job.vegLabel);
-  setCell_(row, map, 'date added', job.dateAdded);
+  setCell_(row, map, 'vetassess tier', job.vetassessTier);
+  setCell_(row, map, 'entry-level', job.entryLevel);
+  setCell_(row, map, 'agency', job.agency);
+  // New header, plus old-shape fallbacks so an unmigrated tab still works.
+  setCell_(row, map, 'listing url', job.link);
+  setCell_(row, map, 'link', job.link);
+  setCell_(row, map, 'date fetched', job.dateFetched);
+  setCell_(row, map, 'date added', job.dateFetched);
   setCell_(row, map, 'notes', job.notes);
   sheet.appendRow(row);
   return sheet.getLastRow();
