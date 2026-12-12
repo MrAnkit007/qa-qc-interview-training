@@ -3,7 +3,8 @@ import { Check, CloudUpload, RefreshCw, Settings } from "lucide-react";
 import { fetchSheet, flushQueue, loadSyncConfig, saveSyncConfig, syncStatusText, useSyncStatus } from "./hubSync";
 
 // Small sync settings section shown on the Jobs and LinkedIn tabs.
-// Paste the shared-list web address and PIN once per phone; both stay on
+// The shared-list web address is built in; enter the PIN once per phone.
+// Settings can override the address. Both stay on
 // this phone only. onRefresh lets the tab reload its lists afterwards.
 export function SyncSettings({ onRefresh }: { onRefresh: () => void }) {
   const { status, queued, configured } = useSyncStatus();
@@ -30,7 +31,7 @@ export function SyncSettings({ onRefresh }: { onRefresh: () => void }) {
       <div className="flex items-center justify-between gap-2">
         <p className="flex min-w-0 items-center gap-1.5 text-sm font-bold">
           <CloudUpload size={16} className="shrink-0 text-[var(--accent)]" />
-          <span className="break-words">{configured ? syncStatusText(status, queued) : "Shared list not set up yet"}</span>
+          <span className="break-words">{configured ? syncStatusText(status, queued) : "Enter your PIN in Settings to sync progress"}</span>
         </p>
         <span className="flex shrink-0 gap-1">
           {configured && (
@@ -45,7 +46,7 @@ export function SyncSettings({ onRefresh }: { onRefresh: () => void }) {
       </div>
       {!configured && !open && (
         <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-          Right now this phone uses its own saved list. Set up the shared list so progress matches on both phones.
+          The shared list is already connected. Enter the PIN once so your progress saves to it and matches on both phones.
         </p>
       )}
       {open && (

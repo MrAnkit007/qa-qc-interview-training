@@ -11,7 +11,8 @@ import type { PersonId } from "./hubShared";
 //        { pin, action: "addJob",    job: { title, company, location, link, ... } }
 // Jobs come from the sheet's fetched-jobs database (already
 // relevance-gated, veg + non-veg stored, veg is a view filter).
-// The URL + PIN live only on the phone (hub-sync-v1), never in code.
+// Default URL is in hubConfig.ts; the PIN lives only on the phone
+// (hub-sync-v1) and is never in code.
 // Writes are optimistic: applied locally at once, queued in
 // hub-sync-queue-v1 (payloads stored WITHOUT the PIN), and retried on
 // load, on coming back online, and on Refresh. When sync is not set up

@@ -33,7 +33,7 @@ Deploy: Netlify, build command `npm run build`, publish `dist/`
 ## Data files
 
 - `src/people.json` — LinkedIn queue: `{name, company, title,
-  linkedinUrl, wave, priority}` (454 people at build time; people whose
+  linkedinUrl, wave, priority}` (517 people at build time; people whose
   wave marks them for Priya are hidden from Ankit's list).
 - `src/companies.json` — target companies: `{company, wave, vegLabel,
   products, location, website, hiringEvidence}` (139 at build time).
@@ -45,11 +45,12 @@ To refresh people/companies: replace the JSON file and rebuild/redeploy.
 
 ## Shared-list sync (Google Sheets)
 
-Progress can sync between phones through a Google Sheet behind an Apps
-Script web app. `src/hubConfig.ts` holds `APPS_SCRIPT_URL` (empty in
-code — never commit the PIN). Each phone pastes the web-app URL and PIN
-once in the app's sync Settings (Jobs or LinkedIn tab); they are stored
-only on that phone (`hub-sync-v1`).
+Progress syncs between phones through a Google Sheet behind a deployed
+Apps Script web app. `src/hubConfig.ts` holds the deployed
+`APPS_SCRIPT_URL` as the default (`https://script.google.com/macros/s/AKfycbzCwuJqiIr5ROS6HlDyGW7Fwwzd0LKOqP5Z4xagPiN1svVEPWsM72vp6DUgIlE76-l-Nw/exec` — never commit the PIN).
+Each phone enters the PIN once in the app's sync Settings (Jobs or
+LinkedIn tab; Settings can override the URL); the PIN is stored only on
+that phone (`hub-sync-v1`).
 
 Contract the Apps Script implements:
 

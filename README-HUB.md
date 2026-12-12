@@ -15,7 +15,7 @@ never commit filled-in personal profiles or private notes here.
 |---|---|
 | repo root (existing) | Food QA QC Interview Training Muse space code (branch `main`) + lesson audio in `audio/` |
 | `job-applications/` | Sanitised basis code of the Job Applications Muse space: job fetch logic, filters, vegetarian classification, tracker, resume/cover-letter generation structure. Personal profile defaults are placeholders — see `job-applications/README.md` and `job-applications/profile-template.json` |
-| `linkedin/people.json` / `people.csv` | 454 people to connect with, across 109 companies. Fields are ONLY `name`, `company`, `title`, `linkedinUrl`, `wave`, `priority` |
+| `linkedin/people.json` / `people.csv` | 517 people to connect with, across 121 companies. Fields are ONLY `name`, `company`, `title`, `linkedinUrl`, `wave`, `priority` |
 | `linkedin/README.md` | How the people list was built and how to update it |
 | `jobs-data/companies.json` | 139 target companies: company, wave, veg label, products, location, website, hiring evidence (no email addresses) |
 | `jobs-sync/` (main branch) | Script that appends newly fetched jobs to the Google Sheet Jobs tab, deduped by Listing URL; existing rows and statuses are never touched |
@@ -36,7 +36,7 @@ never commit filled-in personal profiles or private notes here.
   own vegetarian-only toggle (default ON for Ankit, OFF for Priya).
   Cards show board, posted date, salary when present, and veg label /
   VETASSESS tier / entry-level / agency chips.
-- **LinkedIn** — a daily connect queue through the 454 people. Pick
+- **LinkedIn** — a daily connect queue through the 517 people. Pick
   Ankit or Priya, pick a daily goal (10 / 15 / 20), tap
   **Open LinkedIn profile**, send the connection request in the LinkedIn
   app, come back, tap **Done — Next**. Skip and Undo are there if needed.
@@ -81,12 +81,13 @@ never commit filled-in personal profiles or private notes here.
 
 ## Progress sync — read this
 
-The Netlify app stores LinkedIn/Jobs/training progress in the phone
-browser (localStorage). **It does not sync between phones or browsers.**
-Use the LinkedIn tab's Export progress button to download a progress JSON
-file, and Import progress on the other device to continue there. If you
-want progress in GitHub, commit only the exported progress file (it
-contains LinkedIn profile URLs you have connected with and dates — no
+LinkedIn/Jobs progress syncs through the Google Sheet (below) once the
+PIN is entered in the app's sync Settings on each phone — the deployed
+Apps Script URL is already built into the app as the default:
+`https://script.google.com/macros/s/AKfycbzCwuJqiIr5ROS6HlDyGW7Fwwzd0LKOqP5Z4xagPiN1svVEPWsM72vp6DUgIlE76-l-Nw/exec`
+Training progress stays in the phone browser (localStorage) and does not
+sync. The LinkedIn tab's Export/Import progress buttons remain as a
+backup (the exported file contains LinkedIn profile URLs and dates — no
 personal contact details).
 
 ## Updating the people list
@@ -108,13 +109,12 @@ the repo must stay public for Listen to keep working.
 ## Google Sheets is the database
 
 The shared database is the Google Sheet **"Target Food Companies - Ankit
-(12 Dec 2026)"** (private — Ankit shares it with Priya manually; it needs
-her Google email, which is not in this repo). Tabs:
+(12 Dec 2026)"** (private — shared with Priya as editor; never public). Tabs:
 
 - **Companies** (139 target companies) and **People** (the original
   searched list). The People tab contains private contact columns, so
   **never share this sheet as anyone-with-the-link public**.
-- **Progress** — one row per person (454), keyed by LinkedIn URL, with
+- **Progress** — one row per person (517), keyed by LinkedIn URL, with
   Ankit status/date and Priya status/date. This is what the app syncs.
 - **Jobs** — the fetched-jobs database: Title | Company | Location |
   Board/Source | Posted date | Salary | Veg label | VETASSESS tier |
@@ -134,13 +134,14 @@ deploy steps in `google-sheets/README.md`):
 
 - Reading returns sanitised JSON only — people name/company/title/URL,
   progress, and jobs. Private contact columns are never returned.
-- Writing (Done/Skip, job status) requires a PIN that Ankit sets in
-  Apps Script Properties and enters once in the app on each phone. The
-  PIN is never in this repo.
-- Until Ankit deploys the Apps Script and pastes its URL + PIN into the
-  app settings, the app runs on its bundled people list + on-phone
-  progress and says so. After that, progress syncs to the sheet and
-  everyone sees the same state.
+- Writing (Done/Skip, job status) requires the PIN set in Apps Script
+  Properties. The PIN is never in this repo; Ankit and Priya each enter
+  it once in the app's sync Settings on their phone.
+- Deployed 12 Dec 2026 (execute as Ankit, access Anyone, PIN-protected
+  writes): `https://script.google.com/macros/s/AKfycbzCwuJqiIr5ROS6HlDyGW7Fwwzd0LKOqP5Z4xagPiN1svVEPWsM72vp6DUgIlE76-l-Nw/exec`
+  The app uses this URL by default; Settings can override it. Verified
+  live: GET returns sanitised people/jobs with no email addresses,
+  wrong PIN is rejected, correct PIN writes progress/job status.
 
 Terry (or Priya's Muse, with sheet access) can update the sheet through
 the Google Sheets connector: add new people rows to Progress (LinkedIn
