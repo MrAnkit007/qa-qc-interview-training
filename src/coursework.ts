@@ -28,8 +28,10 @@ export type CourseChunk = {
   // The coursework file this chunk comes from, named in the content.
   source: string;
   // STAR bank only: "Mine" = tell it as your own; "Invented" = a fictional
-  // learning model, never told as your own. No other tags are used.
-  tag?: "Mine" | "Invented";
+  // learning model, never told as your own. Priya's panels (priya.ts) add
+  // "Priya's" = her story to tell, never Ankit's; "Co-authored" = joint
+  // Priya + Ankit work whose individual split is not identifiable.
+  tag?: "Mine" | "Invented" | "Priya's" | "Co-authored";
   // STAR bank only: the line that keeps the story honest.
   cannot?: string;
 };

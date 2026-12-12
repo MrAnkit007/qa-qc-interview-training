@@ -197,3 +197,5 @@ photos):
   proxy, exercising the retry). Actual playback not confirmable here.
 
 Sync 2026-12-12 — From your coursework panels all 15 modules, muffin HACCP lesson, 34-instrument kit mirrored from live space.
+
+Sync 2026-12-12 — Priya's coursework panels all 15 modules + Priya's reference mirrored from live space (shared study material); static conversion preserved, build passes, bundle zero speechSynthesis, headless 390px 4 tabs, Priya panel + reference present, 0px overflow, no page errors. Netlify auto-redeploy expected, not manually deployed, live status unconfirmed.

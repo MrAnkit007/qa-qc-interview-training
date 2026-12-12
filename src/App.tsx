@@ -8,7 +8,8 @@ Target, Timer, Trash2, TriangleAlert, Volume2, X,
 import { api } from "./api";
 import { ANAYA_QA_STORY, CHAR_STARS, DAILY_DRILLS, DEV_QC_STORY, EQUIPMENT, GLOSSARY, GLOSSARY_B, INDUSTRIES, INDUSTRY_FLOW, INTERVIEW_QA, ISHITA_FT_STORY, KABIR_QC_STORY, LESSON_HOOK, LESSON_SIMPLE, MAYA_QA_STORY, MEERA_QA_STORY, MKHILLS_FLOW, MODULES, MODULE_FLOW, MODULE_PLAIN, ROHAN_QC_STORY, SAJILO_FLOWS, SIM_YEAR, TARA_FT_STORY, type CharStar, type FlowStep, type GlossaryEntry, type Lesson, type Module, type StoryMonth } from "./data";
 import { MOCK_PANEL, PANEL_CRITERIA, PANEL_QUESTIONS, panelTotal, type PanelCandidate, type PanelRole } from "./panel";
-import { COURSEWORK } from "./coursework";
+import { COURSEWORK, type CourseModule } from "./coursework";
+import { PRIYA_COURSEWORK, PRIYA_REFERENCE } from "./priya";
 import { GeksonsStoryVideoLink, GeksonsWatchStories } from "./GeksonsVideos";
 import { SajiloStoryVideoLink, SajiloWatchStories } from "./SajiloVideos";
 import { MkHillsStoryVideoLink, MkHillsWatchStories } from "./MkHillsVideos";
@@ -72,7 +73,6 @@ function EquipPhoto({ name, what, photo }: { name: string; what: string; photo: 
 }
 
 const ALL_TERMS: GlossaryEntry[] = [...GLOSSARY, ...GLOSSARY_B];
-
 
 type Tab = "today" | "path" | "practice" | "reference";
 
@@ -795,19 +795,22 @@ function MkHillsStories({ completed, onToggle }: {
   );
 }
 
-// ─── From your coursework panel ─────────────────────────────────────────────
-// One panel per module, grounded in real WSU coursework (see coursework.ts).
-// It sits beside the lessons and never inside them, so lesson keys, order,
-// quizzes and recorded Listen audio are untouched. Plain words first, then
-// an analogy, then short tap-to-open chunks (one idea per line), a say-it
-// interview line, and a cannot-claim line that keeps the story honest.
-// Every chunk names its source file in the content.
-function CourseworkPanel({ modId }: { modId: string }) {
-  const cw = COURSEWORK[modId];
-  if (!cw) return null;
+// ─── Coursework panels ──────────────────────────────────────────────────────
+// One "From your coursework" panel per module, grounded in Ankit's real WSU
+// coursework (see coursework.ts), and one "Priya's coursework" panel per
+// module from Priya Chand's WSU coursework (see priya.ts) — this space is
+// shared study material for both of them, and Priya's panels are labelled
+// hers everywhere so her work is never attributed to Ankit. Panels sit beside
+// the lessons and never inside them, so lesson keys, order, quizzes and
+// recorded Listen audio are untouched. Plain words first, then an analogy,
+// then short tap-to-open chunks (one idea per line), a say-it interview line,
+// and a cannot-claim line that keeps the story honest. Every chunk names its
+// source file in the content. Priya's panel carries a dashed border and her
+// name in the label and say-it line so the two are never confused.
+function CourseworkPanelView({ cw, label, sayLabel, dashed }: { cw: CourseModule; label: string; sayLabel: string; dashed?: boolean }) {
   return (
-    <section aria-label={cw.title} className="anim-card rounded-2xl border-2 p-4" style={{ borderColor: "var(--accent)", background: "var(--surface)" }}>
-      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[var(--accent)]"><GraduationCap size={14} /> From your coursework</p>
+    <section aria-label={cw.title} className={`anim-card rounded-2xl border-2 p-4${dashed ? " border-dashed" : ""}`} style={{ borderColor: "var(--accent)", background: "var(--surface)" }}>
+      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[var(--accent)]"><GraduationCap size={14} /> {label}</p>
       <h3 className="font-display mt-1 text-base font-bold leading-snug">{cw.title}</h3>
       <p className="mt-2 text-sm leading-relaxed"><span className="font-display text-[11px] font-bold uppercase tracking-wide text-[var(--accent)]">In plain words · </span>{cw.plain}</p>
       <div className="mt-3 flex gap-2 rounded-xl border border-dashed p-3" style={{ borderColor: "var(--accent)" }}>
@@ -819,7 +822,7 @@ function CourseworkPanel({ modId }: { modId: string }) {
           <details key={chunk.heading} open={i === 0} className="rounded-xl border border-[var(--border)] bg-[var(--surface2)] px-3 py-2">
             <summary aria-label={`Coursework chunk: ${chunk.heading}`} className="cursor-pointer text-sm font-bold leading-snug">
               {chunk.tag && (
-                <span className="mr-2 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: chunk.tag === "Mine" ? "var(--accent)" : "var(--amber-fill)", color: chunk.tag === "Mine" ? "var(--on-accent)" : "#FFFFFF" }}>{chunk.tag}</span>
+                <span className="mr-2 rounded-full px-2 py-0.5 text-[11px] font-bold" style={chunk.tag === "Invented" ? { background: "var(--amber-fill)", color: "#FFFFFF" } : chunk.tag === "Co-authored" ? { background: "var(--teal-soft)", color: "var(--accent)", border: "1px solid var(--accent)" } : { background: "var(--accent)", color: "var(--on-accent)" }}>{chunk.tag}</span>
               )}
               {chunk.heading}
             </summary>
@@ -837,7 +840,7 @@ function CourseworkPanel({ modId }: { modId: string }) {
         ))}
       </div>
       <div className="mt-3 rounded-xl bg-[var(--teal-soft)] p-3">
-        <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[var(--accent)]"><Sparkles size={13} /> Say it like this</p>
+        <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[var(--accent)]"><Sparkles size={13} /> {sayLabel}</p>
         <p className="mt-1 text-sm leading-relaxed">{cw.sayIt}</p>
       </div>
       <div className="mt-2 rounded-xl border border-dashed p-3" style={{ borderColor: "var(--amber)" }}>
@@ -846,6 +849,18 @@ function CourseworkPanel({ modId }: { modId: string }) {
       </div>
     </section>
   );
+}
+
+function CourseworkPanel({ modId }: { modId: string }) {
+  const cw = COURSEWORK[modId];
+  if (!cw) return null;
+  return <CourseworkPanelView cw={cw} label="From your coursework" sayLabel="Say it like this" />;
+}
+
+function PriyaPanel({ modId }: { modId: string }) {
+  const cw = PRIYA_COURSEWORK[modId];
+  if (!cw) return null;
+  return <CourseworkPanelView cw={cw} label="Priya's coursework — shared study material" sayLabel="Priya can say it like this" dashed />;
 }
 
 // ─── Lesson stepper: one lesson, five steps, one fixed action bar ─────────
@@ -1263,6 +1278,8 @@ function ModuleDetail({ mod, completed, onToggle, onQuiz, bookmarks, onBookmark,
           )}
 
           <CourseworkPanel modId={mod.id} />
+
+          <PriyaPanel modId={mod.id} />
 
           {MODULE_FLOW[mod.id] && <FlowChart title={MODULE_FLOW[mod.id]!.title} steps={MODULE_FLOW[mod.id]!.steps} />}
 
@@ -2128,6 +2145,7 @@ export function App() {
             <div className="flex flex-wrap gap-2" role="group" aria-label="Jump to a reference section">
               <button aria-label="Jump to Kit" onClick={() => scrollToSection("ref-kit")} className="btn-secondary">Kit</button>
               <button aria-label="Jump to Sectors" onClick={() => scrollToSection("ref-sectors")} className="btn-secondary">Sectors</button>
+              <button aria-label="Jump to Priya's reference" onClick={() => scrollToSection("ref-priya")} className="btn-secondary">Priya&rsquo;s reference</button>
               <button aria-label="Jump to Words" onClick={() => scrollToSection("ref-words")} className="btn-secondary">Words</button>
             </div>
             <div className="space-y-6" id="ref-kit">
@@ -2217,6 +2235,15 @@ export function App() {
             </div>
             <VideoEmbed id="UWpcI_TgJl8" title="Watch: How Orange Juice Is Made — Modern Factory" />
             <VideoEmbed id="nG4QL67HY78" title="Watch: Automated Bakery — Full Pie Factory Process" />
+            </div>
+            <div className="space-y-4" id="ref-priya">
+              <div>
+                <h2 className="font-display text-2xl font-bold">Priya&rsquo;s reference</h2>
+                <p className="mt-1 text-sm text-[var(--dim)]">Priya Chand&rsquo;s nutrition, public-health and methods coursework — shared study material for both of you, labelled hers throughout. Her food-science panels sit inside each module, beside the &ldquo;From your coursework&rdquo; panel.</p>
+              </div>
+              {PRIYA_REFERENCE.map(r => (
+                <CourseworkPanelView key={r.id} cw={r.panel} label="Priya's coursework — shared study material" sayLabel="Priya can say it like this" dashed />
+              ))}
             </div>
             <div id="ref-words">
               <GlossaryView />
