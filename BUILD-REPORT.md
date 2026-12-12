@@ -152,3 +152,27 @@ photos):
 - `npm run build` succeeds; the built bundle contains all 20 photo URLs and
   only one equip asset (`equip-swab-kit`). Netlify redeploy from this push
   should now succeed without any equip photo upload.
+
+## Sync 2026-12-12 ~13:20 AEDT — recorded lesson audio wiring mirrored
+
+- `src/App.tsx`: lesson Listen buttons now play the recorded Hannah-voice
+  MP3 from the public repo
+  (`https://raw.githubusercontent.com/MrAnkit007/qa-qc-interview-training/main/audio/m<NN>-<slug>-<lesson position>.mp3`,
+  slugs: 1 roles, 2 gmp, 3 haccp, 4 fsms, 5 micro, 6 haz, 7 eq, 8 day,
+  9 ind, 10 aud, 11 npd, 12 int, 13 juiceco, 14 sajilo, 15 mkhills),
+  mirrored faithfully from the live Muse space. Pause/Resume map to
+  `audio.pause()`/`play()`, speed select maps to `audio.playbackRate` in
+  place, `onended` clears speaking state, playback stops on module
+  change/navigation. Browser speechSynthesis is now only the fallback if
+  the MP3 fails to load/play (AbortError from pause/stop does not trigger
+  it). All 57 MP3s are on `main` under `audio/` (batches 1–4).
+- `DATA-PLAN.md` refreshed from the live space (includes the recorded
+  audio section).
+- `npm run build` succeeds; bundle contains the audio URL pattern.
+  Headless Chromium at 390px: 4 tabs render, 0px horizontal overflow,
+  Module 1 lesson 1 Listen requests `m01-roles-1.mp3` and lesson 2
+  requests `m01-roles-2.mp3` (both blocked by the sandbox proxy, which
+  exercised the speechSynthesis fallback — 16 utterance chunks queued);
+  no page errors. Actual MP3 playback not confirmable in the sandbox.
+- Known remaining divergence (not audio, out of scope here): the live
+  space's `EquipPhoto` onError placeholder is not yet in this static copy.
