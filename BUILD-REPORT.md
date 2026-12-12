@@ -222,3 +222,6 @@ deploy by the builder.
 - push-netlify: `src/JobsTab.tsx`, `src/hubSync.ts`,
   `BUILD-REPORT.md`, `README-HUB.md`
 - push-main: `google-sheets/Code.gs`, `README-HUB.md`
+
+## Sync 2026-12-12 — module explainer videos
+- All 15 modules embed YouTube Unlisted explainer videos via new src/ModuleVideos.tsx, rendered under module header in src/App.tsx (embed patch applied on top of hub version, swab data-URI import preserved; Hub/Jobs/LinkedIn untouched). DATA-PLAN.md updated with video list. Build passes (2293 modules), bundle contains module video IDs, zero speechSynthesis, headless 390px Training/Jobs/LinkedIn tabs present, 0px overflow.
