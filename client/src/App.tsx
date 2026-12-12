@@ -11,6 +11,7 @@ import type { Actions } from "../../server/src/actions";
 import { api } from "./api";
 import { ANAYA_QA_STORY, CHAR_STARS, DAILY_DRILLS, DEV_QC_STORY, EQUIPMENT, GLOSSARY, GLOSSARY_B, INDUSTRIES, INDUSTRY_FLOW, INTERVIEW_QA, ISHITA_FT_STORY, KABIR_QC_STORY, LESSON_HOOK, LESSON_SIMPLE, MAYA_QA_STORY, MEERA_QA_STORY, MKHILLS_FLOW, MODULES, MODULE_FLOW, MODULE_PLAIN, ROHAN_QC_STORY, SAJILO_FLOWS, SIM_YEAR, TARA_FT_STORY, type CharStar, type FlowStep, type GlossaryEntry, type Lesson, type Module, type StoryMonth } from "./data";
 import { MOCK_PANEL, PANEL_CRITERIA, PANEL_QUESTIONS, panelTotal, type PanelCandidate, type PanelRole } from "./panel";
+import { COURSEWORK } from "./coursework";
 import { GeksonsStoryVideoLink, GeksonsWatchStories } from "./GeksonsVideos";
 import { SajiloStoryVideoLink, SajiloWatchStories } from "./SajiloVideos";
 import { MkHillsStoryVideoLink, MkHillsWatchStories } from "./MkHillsVideos";
@@ -798,6 +799,59 @@ function MkHillsStories({ completed, onToggle }: {
   );
 }
 
+// ─── From your coursework panel ─────────────────────────────────────────────
+// One panel per module, grounded in real WSU coursework (see coursework.ts).
+// It sits beside the lessons and never inside them, so lesson keys, order,
+// quizzes and recorded Listen audio are untouched. Plain words first, then
+// an analogy, then short tap-to-open chunks (one idea per line), a say-it
+// interview line, and a cannot-claim line that keeps the story honest.
+// Every chunk names its source file in the content.
+function CourseworkPanel({ modId }: { modId: string }) {
+  const cw = COURSEWORK[modId];
+  if (!cw) return null;
+  return (
+    <section aria-label={cw.title} className="anim-card rounded-2xl border-2 p-4" style={{ borderColor: "var(--accent)", background: "var(--surface)" }}>
+      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[var(--accent)]"><GraduationCap size={14} /> From your coursework</p>
+      <h3 className="font-display mt-1 text-base font-bold leading-snug">{cw.title}</h3>
+      <p className="mt-2 text-sm leading-relaxed"><span className="font-display text-[11px] font-bold uppercase tracking-wide text-[var(--accent)]">In plain words · </span>{cw.plain}</p>
+      <div className="mt-3 flex gap-2 rounded-xl border border-dashed p-3" style={{ borderColor: "var(--accent)" }}>
+        <Lightbulb size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" />
+        <p className="text-sm leading-relaxed"><span className="font-display text-[11px] font-bold uppercase tracking-wide text-[var(--accent)]">Picture it like this · </span>{cw.analogy}</p>
+      </div>
+      <div className="mt-3 space-y-2">
+        {cw.chunks.map((chunk, i) => (
+          <details key={chunk.heading} open={i === 0} className="rounded-xl border border-[var(--border)] bg-[var(--surface2)] px-3 py-2">
+            <summary aria-label={`Coursework chunk: ${chunk.heading}`} className="cursor-pointer text-sm font-bold leading-snug">
+              {chunk.tag && (
+                <span className="mr-2 rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ background: chunk.tag === "Mine" ? "var(--accent)" : "var(--amber-fill)", color: chunk.tag === "Mine" ? "var(--on-accent)" : "#FFFFFF" }}>{chunk.tag}</span>
+              )}
+              {chunk.heading}
+            </summary>
+            <ul className="mt-2 space-y-1.5">
+              {chunk.points.map((point, pi) => (
+                <li key={pi} className="flex gap-2 text-sm leading-relaxed"><CheckCircle2 size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" /><span>{point}</span></li>
+              ))}
+            </ul>
+            <p className="mt-2 text-sm leading-relaxed"><span className="font-semibold text-[var(--accent)]">Why it&rsquo;s done: </span>{chunk.why}</p>
+            {chunk.cannot && (
+              <p className="mt-2 flex gap-1.5 text-sm leading-relaxed" style={{ color: "var(--amber)" }}><TriangleAlert size={15} className="mt-0.5 shrink-0" /><span>{chunk.cannot}</span></p>
+            )}
+            <p className="mono mt-2 text-[11px] leading-relaxed text-[var(--dim)]">Source: {chunk.source}</p>
+          </details>
+        ))}
+      </div>
+      <div className="mt-3 rounded-xl bg-[var(--teal-soft)] p-3">
+        <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[var(--accent)]"><Sparkles size={13} /> Say it like this</p>
+        <p className="mt-1 text-sm leading-relaxed">{cw.sayIt}</p>
+      </div>
+      <div className="mt-2 rounded-xl border border-dashed p-3" style={{ borderColor: "var(--amber)" }}>
+        <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide" style={{ color: "var(--amber)" }}><TriangleAlert size={13} /> Keep it honest</p>
+        <p className="mt-1 text-sm leading-relaxed">{cw.cannotClaim}</p>
+      </div>
+    </section>
+  );
+}
+
 // ─── Lesson stepper: one lesson, five steps, one fixed action bar ─────────
 // The lesson content is unchanged, word for word — only the presentation is
 // stepped: 1) In plain words, 2) Picture it like this + diagram, 3) The
@@ -1212,6 +1266,8 @@ function ModuleDetail({ mod, completed, onToggle, onQuiz, bookmarks, onBookmark,
             </div>
           )}
 
+          <CourseworkPanel modId={mod.id} />
+
           {MODULE_FLOW[mod.id] && <FlowChart title={MODULE_FLOW[mod.id]!.title} steps={MODULE_FLOW[mod.id]!.steps} />}
 
           {mod.id === "juicefactory" && (
@@ -1247,7 +1303,7 @@ function ModuleDetail({ mod, completed, onToggle, onQuiz, bookmarks, onBookmark,
           {mod.id === "equipment" && (
             <div className="rounded-2xl border-2 p-4" style={{ borderColor: "var(--accent)", background: "var(--surface)" }}>
               <p className="font-display text-sm font-bold">Opens in Reference → Kit</p>
-              <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">The 24 instruments live once, in the Kit section — this module teaches how to talk about them, so they are not listed twice.</p>
+              <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">The {EQUIPMENT.length} instruments live once, in the Kit section — this module teaches how to talk about them, so they are not listed twice.</p>
               <button type="button" aria-label="Open the Kit in Reference" onClick={() => onJumpTab("reference", "ref-kit")}
                 className="mt-3 rounded-xl bg-[var(--accent)] px-4 py-2.5 font-display text-sm font-bold text-[var(--on-accent)]">Open Kit →</button>
             </div>
@@ -2082,7 +2138,7 @@ export function App() {
             <div className="space-y-6" id="ref-kit">
             <div>
               <h2 className="font-display text-2xl font-bold">Equipment Masterclass</h2>
-              <p className="mt-1 text-sm text-[var(--dim)]">24 instruments — what it does, how it works, how you check it, and the line that proves you've used one. 21 of the 24 have a real photo (freely licensed, credited under each photo); the other 3 — Water Activity Meter, Stomacher / Homogeniser and Seal Integrity Tester — have no suitable freely licensed photo, even after searching beyond Wikimedia Commons, so their cards show no photo rather than a wrong one.</p>
+              <p className="mt-1 text-sm text-[var(--dim)]">{EQUIPMENT.length} instruments — what it does, how it works, how you check it, and the line that proves you've used one. 21 have a real photo (freely licensed, credited under each photo); the rest — including the analytical instruments from your coursework (Dumas, ANKOM, UPLC-RI, ICP-AES, HPLC-DAD) — show no photo rather than a wrong one.</p>
             </div>
             <figure>
               <img src={labKitImg} alt="Illustration of core QC lab instruments: a pH meter testing a beaker, a refractometer, sample tubes, a probe thermometer and a balance" className="w-full rounded-2xl border border-[var(--border)]" loading="lazy" />
