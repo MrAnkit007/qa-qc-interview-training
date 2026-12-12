@@ -15,7 +15,7 @@ import { SajiloStoryVideoLink, SajiloWatchStories } from "./SajiloVideos";
 import { MkHillsStoryVideoLink, MkHillsWatchStories } from "./MkHillsVideos";
 import factoryLineImg from "./assets/factory-line.webp";
 import labKitImg from "./assets/lab-kit.webp";
-import equipSwabKitImg from "./assets/equip-swab-kit.webp";
+import { equipSwabKitImg } from "./equipSwabKitImg";
 
 // Real photos of the instruments, freely licensed — 16 from Wikimedia
 // Commons, 5 more found beyond Commons in open-access journal figures and a
@@ -23,7 +23,8 @@ import equipSwabKitImg from "./assets/equip-swab-kit.webp";
 // DATA-PLAN.md). 20 of the 21 load direct from the source site (Wikimedia
 // thumbnails / PMC image CDN) so no photo file is bundled; the one exception
 // is the Environmental Swab Kit, which only exists inside an EPA PDF, so its
-// local file (equip-swab-kit.webp) is still bundled. Keyed by equipment name;
+// photo is inlined as a data URI (equipSwabKitImg.ts) because the binary
+// file never reached the GitHub branch and broke Netlify builds. Keyed by equipment name;
 // the 3 instruments with no suitable freely licensed photo have no entry here
 // and their card simply shows no photo. Captions say honestly when a photo
 // shows only part of an item (e.g. the sieve, not the magnet) or comes from
