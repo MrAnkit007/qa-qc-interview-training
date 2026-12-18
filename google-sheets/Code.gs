@@ -6,9 +6,20 @@
  * in this workbook stay private. Do not add fields to the whitelist
  * without thinking about who can call this web app.
  *
+ * Email addresses are the one deliberate exception, and only on the
+ * PIN-checked POST action "peopleEmails" below. The public GET never
+ * reads or returns the People tab Email/Notes columns, so a GET (which
+ * needs no PIN) stays email-free. Never move emails into doGet.
+ *
  * Setup: see README.md in this folder. The PIN lives in Script Properties
  * (Project Settings > Script Properties > PIN), never in this code.
  */
+
+var CONTACT_MARKS_HEADERS = [
+  'LinkedIn URL', 'Name', 'Company',
+  'Ankit emailed', 'Ankit emailed date', 'Ankit replied', 'Ankit replied date',
+  'Priya emailed', 'Priya emailed date', 'Priya replied', 'Priya replied date'
+];
 
 var PROGRESS_HEADERS = [
   'LinkedIn URL', 'Name', 'Company', 'Title', 'Wave', 'Priority',
@@ -45,6 +56,19 @@ var PERSON_FIELDS = {
   ankitDate: ['ankit date'],
   priyaStatus: ['priya status'],
   priyaDate: ['priya date']
+};
+
+// PIN-only whitelist for the "peopleEmails" POST action. This is the ONLY
+// place the Email and Notes columns are read, and doPost checks the PIN
+// before dispatching to it. Never use this spec in doGet.
+var PEOPLE_EMAIL_FIELDS = {
+  name: ['name'],
+  company: ['company'],
+  title: ['title', 'job title'],
+  linkedinUrl: ['linkedin url', 'linkedin', 'url'],
+  email: ['email', 'email address', 'work email'],
+  notes: ['notes', 'note'],
+  wave: ['wave']
 };
 
 // Whitelist only. The 'link' / 'date added' aliases keep an old-shape
@@ -122,6 +146,8 @@ function doPost(e) {
     if (body.action === 'progress') return jsonOut_(handleProgress_(body));
     if (body.action === 'jobStatus') return jsonOut_(handleJobStatus_(body));
     if (body.action === 'addJob') return jsonOut_(handleAddJob_(body));
+    if (body.action === 'peopleEmails') return jsonOut_(handlePeopleEmails_());
+    if (body.action === 'contactMark') return jsonOut_(handleContactMark_(body));
     return jsonOut_({ ok: false, error: 'unknown action' });
   } catch (err) {
     return jsonOut_({ ok: false, error: String(err && err.message || err) });
@@ -308,6 +334,191 @@ function appendJobRow_(sheet, map, job) {
   setCell_(row, map, 'snippet', job.snippet);
   sheet.appendRow(row);
   return sheet.getLastRow();
+}
+
+
+/* ---------------- PIN-only contact emails + marks ---------------- */
+
+/**
+ * PIN-checked (in doPost) read of every People row with its email.
+ * General contacts with an email but no LinkedIn URL are included.
+ * Marks come from the "Contact marks" tab when it exists.
+ */
+function handlePeopleEmails_() {
+  var peopleSheet = sheetByName_('People');
+  if (!peopleSheet || peopleSheet.getLastRow() < 2) {
+    return { ok: true, action: 'peopleEmails', people: [], count: 0, withEmail: 0 };
+  }
+  var marks = readContactMarks_();
+  var rows = readWhitelisted_(peopleSheet, PEOPLE_EMAIL_FIELDS, 'name');
+  var withEmail = 0;
+  var people = rows.map(function (r) {
+    var email = String(r.email || '').trim();
+    if (email) withEmail++;
+    var mark = marks.byUrl[normaliseKey_(r.linkedinUrl)]
+      || marks.byNameCompany[nameCompanyKey_(r.name, r.company)]
+      || {};
+    return {
+      name: r.name || '',
+      company: r.company || '',
+      title: r.title || '',
+      linkedinUrl: r.linkedinUrl || '',
+      email: email,
+      emailFlag: emailFlag_(r.notes, email),
+      wave: r.wave || '',
+      ankitEmailed: Boolean(mark.ankitEmailed),
+      ankitEmailedDate: mark.ankitEmailedDate || '',
+      ankitReplied: Boolean(mark.ankitReplied),
+      ankitRepliedDate: mark.ankitRepliedDate || '',
+      priyaEmailed: Boolean(mark.priyaEmailed),
+      priyaEmailedDate: mark.priyaEmailedDate || '',
+      priyaReplied: Boolean(mark.priyaReplied),
+      priyaRepliedDate: mark.priyaRepliedDate || ''
+    };
+  });
+  return {
+    ok: true, action: 'peopleEmails',
+    people: people, count: people.length, withEmail: withEmail
+  };
+}
+
+/** Quality flag from the Notes keywords; blank when there is no email. */
+function emailFlag_(notes, email) {
+  if (!email) return '';
+  var n = String(notes || '').toLowerCase();
+  if (n.indexOf('stale') !== -1) return 'stale';
+  if (n.indexOf('personal') !== -1) return 'personal';
+  if (n.indexOf('work_other') !== -1 || n.indexOf('work other') !== -1) return 'work_other';
+  if (n.indexOf('risky') !== -1) return 'risky';
+  if (n.indexOf('verify') !== -1) return 'verify';
+  if (n.indexOf('deliverable') !== -1 || n.indexOf('valid') !== -1) return 'deliverable';
+  return '';
+}
+
+function nameCompanyKey_(name, company) {
+  return normaliseKey_(name) + '|' + normaliseKey_(company);
+}
+
+function truthyCell_(value) {
+  var v = String(value === null || value === undefined ? '' : value).trim().toLowerCase();
+  return v === 'yes' || v === 'true' || v === '1' || v === 'x' || v === 'done';
+}
+
+/** Marks keyed by LinkedIn URL and by name+company; empty if no tab yet. */
+function readContactMarks_() {
+  var out = { byUrl: {}, byNameCompany: {} };
+  var sheet = sheetByName_('Contact marks');
+  if (!sheet || sheet.getLastRow() < 2) return out;
+  var map = headerMap_(sheet);
+  var lastCol = sheet.getLastColumn();
+  var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, lastCol).getValues();
+  function cell(row, header) {
+    return map[header] === undefined ? '' : cellToString_(row[map[header]]);
+  }
+  values.forEach(function (row) {
+    var mark = {
+      ankitEmailed: truthyCell_(cell(row, 'ankit emailed')),
+      ankitEmailedDate: cell(row, 'ankit emailed date'),
+      ankitReplied: truthyCell_(cell(row, 'ankit replied')),
+      ankitRepliedDate: cell(row, 'ankit replied date'),
+      priyaEmailed: truthyCell_(cell(row, 'priya emailed')),
+      priyaEmailedDate: cell(row, 'priya emailed date'),
+      priyaReplied: truthyCell_(cell(row, 'priya replied')),
+      priyaRepliedDate: cell(row, 'priya replied date')
+    };
+    var url = normaliseKey_(cell(row, 'linkedin url'));
+    if (url) out.byUrl[url] = mark;
+    var nc = nameCompanyKey_(cell(row, 'name'), cell(row, 'company'));
+    if (nc !== '|') out.byNameCompany[nc] = mark;
+  });
+  return out;
+}
+
+/**
+ * PIN-checked write of one emailed/replied mark for Ankit or Priya.
+ * Body: {person, linkedinUrl?, name?, company?, field, value, date?}.
+ * Identity is the LinkedIn URL when given, else name+company (general
+ * contacts). Creates the "Contact marks" tab if it does not exist.
+ */
+function handleContactMark_(body) {
+  var person = normalisePerson_(body.person);
+  if (!person) return { ok: false, error: 'unknown person' };
+  var field = String(body.field || '').trim().toLowerCase();
+  if (field !== 'emailed' && field !== 'replied') {
+    return { ok: false, error: 'unknown field' };
+  }
+  var url = String(body.linkedinUrl || '').trim();
+  var name = String(body.name || '').trim();
+  var company = String(body.company || '').trim();
+  if (!url && !(name && company)) {
+    return { ok: false, error: 'missing linkedinUrl or name+company' };
+  }
+  var value = body.value === true || truthyCell_(body.value);
+  var date = value ? String(body.date || today_()) : '';
+
+  var sheet = ensureContactMarksSheet_();
+  var map = headerMap_(sheet);
+  var rowNum = url ? findRow_(sheet, map['linkedin url'], url) : -1;
+  if (rowNum === -1 && name && company) {
+    rowNum = findNameCompanyRow_(sheet, map, name, company);
+  }
+  if (rowNum === -1) {
+    var newRow = blankRow_(sheet.getLastColumn());
+    setCell_(newRow, map, 'linkedin url', url);
+    setCell_(newRow, map, 'name', name);
+    setCell_(newRow, map, 'company', company);
+    sheet.appendRow(newRow);
+    rowNum = sheet.getLastRow();
+  } else {
+    // Fill in identity cells that were blank (e.g. URL learned later).
+    if (url && !cellToString_(sheet.getRange(rowNum, map['linkedin url'] + 1).getValue())) {
+      sheet.getRange(rowNum, map['linkedin url'] + 1).setValue(url);
+    }
+    if (name && map['name'] !== undefined
+        && !cellToString_(sheet.getRange(rowNum, map['name'] + 1).getValue())) {
+      sheet.getRange(rowNum, map['name'] + 1).setValue(name);
+    }
+    if (company && map['company'] !== undefined
+        && !cellToString_(sheet.getRange(rowNum, map['company'] + 1).getValue())) {
+      sheet.getRange(rowNum, map['company'] + 1).setValue(company);
+    }
+  }
+  var label = (person === 'ankit' ? 'Ankit ' : 'Priya ') + field;
+  sheet.getRange(rowNum, map[label.toLowerCase()] + 1).setValue(value ? 'Yes' : '');
+  sheet.getRange(rowNum, map[label.toLowerCase() + ' date'] + 1).setValue(date);
+  return {
+    ok: true, action: 'contactMark', row: rowNum,
+    person: person, field: field, value: value, date: date
+  };
+}
+
+function ensureContactMarksSheet_() {
+  var sheet = ensureSheet_('Contact marks', CONTACT_MARKS_HEADERS);
+  // If the tab already existed with some headers missing, append them.
+  var map = headerMap_(sheet);
+  var missing = CONTACT_MARKS_HEADERS.filter(function (h) {
+    return map[h.toLowerCase()] === undefined;
+  });
+  if (missing.length > 0) {
+    var startCol = sheet.getLastColumn() + 1;
+    sheet.getRange(1, startCol, 1, missing.length).setValues([missing]);
+  }
+  return sheet;
+}
+
+function findNameCompanyRow_(sheet, map, name, company) {
+  if (map['name'] === undefined || map['company'] === undefined
+      || sheet.getLastRow() < 2) return -1;
+  var target = nameCompanyKey_(name, company);
+  var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues();
+  for (var i = 0; i < values.length; i++) {
+    var key = nameCompanyKey_(
+      cellToString_(values[i][map['name']]),
+      cellToString_(values[i][map['company']])
+    );
+    if (key === target) return i + 2;
+  }
+  return -1;
 }
 
 /* ---------------- helpers ---------------- */

@@ -1,12 +1,12 @@
 # Google Sheets sync — deployed
 
-> **Pending redeploy (12 Dec 2026, true-copy parity):** `Code.gs` now
-> whitelists the 18 rich job-card fields (snippet, key points, duty,
-> VETASSESS, sponsorship, etc.) and the sheet Jobs tab already has
-> those columns. The deployed web app will NOT return them until the
-> new code is pasted in and deployed as a new version (steps at the
-> bottom of this file; URL stays the same). Until then the hub shows
-> thin cards and says full details arrive with the next update.
+> **Pending redeploy (18 Dec 2026, PIN-only contact emails):**
+> `Code.gs` now adds two PIN-checked POST actions — `peopleEmails`
+> (People tab emails + emailed/replied marks; the public GET stays
+> email-free) and `contactMark` (writes marks to a new "Contact marks"
+> tab, created on first use). Paste the whole new `Code.gs` over the
+> old code and deploy a new version (steps at the bottom; URL and PIN
+> stay the same). Until then the hub shows no email addresses.
 
 **Live since 12 Dec 2026.** Web app URL (also the app's built-in
 default): `https://script.google.com/macros/s/AKfycbzCwuJqiIr5ROS6HlDyGW7Fwwzd0LKOqP5Z4xagPiN1svVEPWsM72vp6DUgIlE76-l-Nw/exec`
@@ -24,14 +24,16 @@ same LinkedIn progress and job statuses on their phones. The Sheet is the
 database. The app never gets direct access to the Sheet — it talks to a
 small script (Code.gs) that only reads and writes the safe fields:
 name, company, title, LinkedIn URL, wave, priority, statuses, dates and
-job details.
+job details — plus, only on the PIN-checked `peopleEmails` POST,
+contact email addresses and emailed/replied marks.
 
 ## Warning first
 
 - **Never share the Sheet publicly** ("anyone with the link"). The People
   tab contains private contact columns that must stay private. The script
-  is written so it never reads or returns those columns, but that
-  protection means nothing if the Sheet itself is public.
+  is written so the public GET never reads or returns those columns
+  (emails are returned only to a POST carrying the correct PIN), but
+  that protection means nothing if the Sheet itself is public.
 - Only share the Sheet itself with people who should see everything in it.
   Priya only needs the app + the PIN, not Sheet access — unless Ankit
   decides otherwise.
@@ -93,8 +95,15 @@ into both phones again.)
 - **Read (GET):** returns people (from the Progress tab, falling back to
   name/company/title/LinkedIn URL from the People tab), jobs, and an
   `updatedAt` timestamp. Nothing else from the Sheet is ever returned.
-- **Write (POST, PIN required):**
+- **Write/read (POST, PIN required):**
   - `progress` — set Ankit's or Priya's status + date for one LinkedIn URL.
   - `jobStatus` — set Ankit's or Priya's status for one job link.
   - `addJob` — add a job row (skipped if the link is already there).
-  - Wrong or missing PIN: nothing is changed.
+  - `peopleEmails` — return every People row with name, company, title,
+    LinkedIn URL, email, email quality flag (from Notes keywords) and
+    Ankit/Priya emailed/replied marks. General contacts with an email
+    but no LinkedIn URL are included.
+  - `contactMark` — set one person's emailed/replied mark (+ date) for
+    Ankit or Priya in the "Contact marks" tab (created if absent),
+    keyed by LinkedIn URL or name+company.
+  - Wrong or missing PIN: nothing is changed and no emails are returned.

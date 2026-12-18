@@ -44,15 +44,22 @@ never commit filled-in personal profiles or private notes here.
   Applications — the same buttons here say so plainly and refresh /
   copy the job pack instead of faking it.
 - **LinkedIn** — a daily connect queue through the 517 people. Pick
-  Ankit or Priya, pick a daily goal (10 / 15 / 20), tap
-  **Open LinkedIn profile**, send the connection request in the LinkedIn
-  app, come back, tap **Done — Next**. Skip and Undo are there if needed.
+  Ankit or Priya, pick a daily goal (10 / 15 / 20, default 15), tap
+  **Open LinkedIn profile**, send the connection request yourself in
+  the LinkedIn app (no automation), come back, tap **Done — Next**.
+  Skip and Undo are there if needed. The same card also shows the
+  person's email (Copy / mailto / Mark emailed / Mark replied) once
+  the sync PIN is entered — emails load PIN-only from the private
+  sheet and are never in this repo or the public page code.
 
 ## Rules for Ankit, Priya, and their Muse
 
-1. **LinkedIn outreach data is name, company, job title, LinkedIn URL
-   only.** Never publish or share scraped email addresses or phone
-   numbers, and never add them to this repo.
+1. **LinkedIn outreach data in this repo is name, company, job title,
+   LinkedIn URL only.** Never publish or share scraped email addresses
+   or phone numbers, and never add them to this repo. In the app,
+   emails appear only after the sync PIN is entered (PIN-checked
+   `peopleEmails` POST from the private sheet; the public GET stays
+   email-free).
 2. **Vegetarian rule (Ankit):** Ankit does not work for meat, poultry,
    seafood or other animal-killing companies. For Ankit's job search,
    keep the vegetarian filter ON and do not shortlist non-vegetarian
@@ -171,16 +178,22 @@ The phone app never reads the sheet directly. It talks to a small Google
 Apps Script web app bound to the sheet (code in `google-sheets/Code.gs`,
 deploy steps in `google-sheets/README.md`):
 
-- Reading returns sanitised JSON only — people name/company/title/URL,
-  progress, and jobs. Private contact columns are never returned.
-- Writing (Done/Skip, job status) requires the PIN set in Apps Script
+- Reading (GET, no PIN) returns sanitised JSON only — people
+  name/company/title/URL, progress, and jobs. Private contact columns
+  are never returned by GET.
+- Writing (Done/Skip, job status, emailed/replied marks) and reading
+  contact emails (`peopleEmails`) require the PIN set in Apps Script
   Properties. The PIN is never in this repo; Ankit and Priya each enter
-  it once in the app's sync Settings on their phone.
+  it once in the app's sync Settings on their phone. Marks persist in
+  the sheet's "Contact marks" tab.
 - Deployed 12 Dec 2026 (execute as Ankit, access Anyone, PIN-protected
   writes): `https://script.google.com/macros/s/AKfycbzCwuJqiIr5ROS6HlDyGW7Fwwzd0LKOqP5Z4xagPiN1svVEPWsM72vp6DUgIlE76-l-Nw/exec`
   The app uses this URL by default; Settings can override it. Verified
   live: GET returns sanitised people/jobs with no email addresses,
   wrong PIN is rejected, correct PIN writes progress/job status.
+  The 18 Dec 2026 `peopleEmails`/`contactMark` actions need the new
+  `Code.gs` pasted in and deployed as a new version before emails
+  appear in the hub.
 
 Terry (or Priya's Muse, with sheet access) can update the sheet through
 the Google Sheets connector: add new people rows to Progress (LinkedIn
