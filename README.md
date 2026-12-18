@@ -63,7 +63,15 @@ Contract the Apps Script implements:
 - `POST {url}` with a `text/plain` body containing JSON (avoids CORS
   preflight): `{pin, action: "progress", person, linkedinUrl, status,
   date}`, `{pin, action: "jobStatus", person, link, status}`,
-  `{pin, action: "addJob", job: {...}}`.
+  `{pin, action: "addJob", job: {...}}`,
+  `{pin, action: "peopleEmails"}` (contact emails + emailed/replied
+  marks — PIN-only; the GET never returns emails and emails are never
+  bundled in the app), and `{pin, action: "contactMark", person,
+  linkedinUrl, name, company, field, value, date}`.
+  Fetched emails cache on the phone (`hub-emails-v1`) and are cleared
+  when the PIN/address changes or is removed. The LinkedIn daily-quest
+  card, job-card Find-people panel and Companies show the email with
+  Copy / mailto / quality flag and per-person Mark emailed/replied.
 
 Writes are optimistic and queued offline (`hub-sync-queue-v1`, stored
 without the PIN), retrying on load, on reconnect, and on Refresh. The

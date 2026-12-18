@@ -2,14 +2,15 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "re
 import {
   Banknote, Bookmark, Briefcase, Building2, Calendar, Check, ClipboardList, Clock, Copy,
   Download, ExternalLink, Eye, FileText, FlaskConical, Globe, GraduationCap, KeyRound, Leaf,
-  ListChecks, Mail, MapPin, Menu, Monitor, Moon, Pencil, Plus, RefreshCw, Rocket,
+  ListChecks, MapPin, Menu, Monitor, Moon, Pencil, Plus, RefreshCw, Rocket,
   Search, Shield, SlidersHorizontal, Sparkles, Star, Sun, Trash2, TriangleAlert, Trophy, User,
   Users, Zap,
 } from "lucide-react";
 import companiesData from "./companies.json";
 import peopleData from "./people.json";
 import { PersonPicker, loadJson, saveJson, todayKey, type PersonId } from "./hubShared";
-import { cachedSheet, enqueueSync, fetchSheet, loadSyncConfig, type SheetJob } from "./hubSync";
+import { cachedSheet, enqueueSync, fetchPeopleEmails, fetchSheet, findPersonEmail, loadSyncConfig, nameCompanyKey, usePeopleEmails, type SheetJob } from "./hubSync";
+import { ContactEmail } from "./ContactEmail";
 import { SyncSettings } from "./SyncSettings";
 import type { ThemeMode } from "./Hub";
 
@@ -27,8 +28,10 @@ import type { ThemeMode } from "./Hub";
 // Data: the shared Google Sheet (rich fields once the Apps Script is
 // redeployed + backfill runs; thin fields degrade gracefully), the
 // bundled companies.json (139) and people.json (517, name/company/
-// title/LinkedIn only — never emails), and per-person localStorage
-// for profile, tracker notes/dates, saved, hidden employers, marks.
+// title/LinkedIn only — emails are never bundled; they arrive only
+// through the PIN-checked peopleEmails sync), and per-person
+// localStorage for profile, tracker notes/dates, saved, hidden
+// employers, marks.
 
 const FEED_URL = "https://raw.githubusercontent.com/MrAnkit007/scrapling-job-feed/main/latest.json";
 
@@ -345,14 +348,20 @@ type CardCtx = {
 
 function PeoplePanel({ job, ctx }: { job: Job; ctx: CardCtx }) {
   const key = companyKey(job.company);
-  const people = PEOPLE.filter(p => companyKey(p.company) === key
+  const { people: emailPeople } = usePeopleEmails();
+  const bundled = PEOPLE.filter(p => companyKey(p.company) === key
     && (ctx.person === "priya" || !/priya/i.test(String(p.wave ?? ""))));
+  // General contacts (email but no LinkedIn) only exist in the PIN sync.
+  const general = emailPeople
+    .filter(p => companyKey(p.company) === key
+      && (ctx.person === "priya" || !/priya/i.test(String(p.wave ?? "")))
+      && !bundled.some(b => findPersonEmail([p], b) === p))
+    .map(p => ({ name: p.name, company: p.company, title: p.title, linkedinUrl: p.linkedinUrl, wave: p.wave }));
+  const people = [...bundled, ...general];
   const added = ctx.state.addedContacts.filter(c => companyKey(c.company) === key);
-  const mark = (url: string, field: "emailed" | "replied") => {
+  const mark = (markKey: string, field: "emailed" | "replied", value: boolean) => {
     const marks = { ...ctx.state.contactMarks };
-    const cur = { ...(marks[url] ?? {}) };
-    cur[field] = !cur[field];
-    marks[url] = cur;
+    marks[markKey] = { ...(marks[markKey] ?? {}), [field]: value };
     ctx.update({ ...ctx.state, contactMarks: marks });
   };
   return (
@@ -373,22 +382,21 @@ function PeoplePanel({ job, ctx }: { job: Job; ctx: CardCtx }) {
       ) : (
         <ul className="mt-3 space-y-3">
           {people.map(p => {
-            const m = ctx.state.contactMarks[p.linkedinUrl] ?? {};
+            const markKey = p.linkedinUrl || nameCompanyKey(p.name, p.company);
             return (
-              <li key={p.linkedinUrl} className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] p-3.5">
+              <li key={markKey} className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] p-3.5">
                 <p className="font-display text-[15px] leading-tight">{p.name}</p>
                 <p className="mt-0.5 text-sm font-semibold text-[var(--dim)]">{p.title} · {p.company}</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <a href={p.linkedinUrl} target="_blank" rel="noreferrer" className={btnGhost} aria-label={`${p.name} on LinkedIn`}>
-                    <Linkedin size={15} /> LinkedIn
-                  </a>
-                  <button type="button" className={btnGhost} aria-pressed={Boolean(m.emailed)} onClick={() => mark(p.linkedinUrl, "emailed")}>
-                    <Mail size={15} aria-hidden="true" /> {m.emailed ? "Emailed" : "Mark emailed"}
-                  </button>
-                  <button type="button" className={btnGhost} aria-pressed={Boolean(m.replied)} onClick={() => mark(p.linkedinUrl, "replied")}>
-                    <Check size={15} aria-hidden="true" /> {m.replied ? "Replied" : "Mark replied"}
-                  </button>
-                </div>
+                {p.linkedinUrl && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <a href={p.linkedinUrl} target="_blank" rel="noreferrer" className={btnGhost} aria-label={`${p.name} on LinkedIn`}>
+                      <Linkedin size={15} /> LinkedIn
+                    </a>
+                  </div>
+                )}
+                <ContactEmail contact={p} person={ctx.person}
+                  localMark={ctx.state.contactMarks[markKey]}
+                  onToggle={(field, value) => mark(markKey, field, value)} />
               </li>
             );
           })}
@@ -406,7 +414,7 @@ function PeoplePanel({ job, ctx }: { job: Job; ctx: CardCtx }) {
         </ul>
       )}
       <p className="mt-3 text-xs font-semibold text-[var(--dim)]">
-        Name, title and LinkedIn only here — email addresses stay in the private sheet and Job Applications, never on this page.
+        Email addresses appear here only after you enter the sync PIN in Settings. They are never in the public page code.
       </p>
     </div>
   );
@@ -891,7 +899,7 @@ function ProfileView({ ctx, onRefreshSync }: { ctx: CardCtx; onRefreshSync: () =
         <p>Apify runs from Job Applications on its daily schedule. The hub does not hold Apify keys or start actor runs. Status in the hub: not connected — results arrive through the shared job list.</p>
       </SettingsCard>
       <SettingsCard icon={<Users size={22} />} color="#0f766e" title="Apollo — find people to email">
-        <p>Apollo searching and email reveals run in Job Applications. The hub shows the saved people (name, title, LinkedIn) at no cost and never holds Apollo keys or email addresses. Status in the hub: not connected.</p>
+        <p>Apollo searching and email reveals run in Job Applications. The hub never holds Apollo keys. Saved contact emails show in Companies and on job cards after you enter the sync PIN in Settings below — they load from the private sheet with the PIN and are never in the public page code.</p>
       </SettingsCard>
 
       <div className="card-duo card-duo-hover mt-6 p-5 sm:p-6">
@@ -912,8 +920,17 @@ function CompaniesView({ ctx, jobs }: { ctx: CardCtx; jobs: Job[] }) {
   const [form, setForm] = useState<AddedContact>({ name: "", company: "", title: "", location: "", linkedinUrl: "" });
   const [notice, setNotice] = useState("");
 
-  const visiblePeople = useMemo(() => PEOPLE.filter(p =>
-    (ctx.person === "priya" || !/priya/i.test(String(p.wave ?? "")))), [ctx.person]);
+  const { people: emailPeople } = usePeopleEmails();
+  const visiblePeople = useMemo(() => {
+    const bundled = PEOPLE.filter(p =>
+      (ctx.person === "priya" || !/priya/i.test(String(p.wave ?? ""))));
+    // General contacts (email but no LinkedIn) only exist in the PIN sync.
+    const general = emailPeople
+      .filter(p => (ctx.person === "priya" || !/priya/i.test(String(p.wave ?? "")))
+        && !bundled.some(b => findPersonEmail([p], b) === p))
+      .map(p => ({ name: p.name, company: p.company, title: p.title, linkedinUrl: p.linkedinUrl, wave: p.wave }));
+    return [...bundled, ...general];
+  }, [ctx.person, emailPeople]);
   const q = search.trim().toLowerCase();
   const companyByKey = useMemo(() => {
     const m = new Map<string, Company>();
@@ -945,11 +962,9 @@ function CompaniesView({ ctx, jobs }: { ctx: CardCtx; jobs: Job[] }) {
     for (const j of jobs) if (j.company) m.set(companyKey(j.company), (m.get(companyKey(j.company)) ?? 0) + 1);
     return m;
   }, [jobs]);
-  const mark = (url: string, field: "emailed" | "replied") => {
+  const mark = (markKey: string, field: "emailed" | "replied", value: boolean) => {
     const marks = { ...ctx.state.contactMarks };
-    const cur = { ...(marks[url] ?? {}) };
-    cur[field] = !cur[field];
-    marks[url] = cur;
+    marks[markKey] = { ...(marks[markKey] ?? {}), [field]: value };
     ctx.update({ ...ctx.state, contactMarks: marks });
   };
   const companyNames = useMemo(() =>
@@ -963,7 +978,7 @@ function CompaniesView({ ctx, jobs }: { ctx: CardCtx; jobs: Job[] }) {
         <p className="mt-1 text-sm font-semibold text-[var(--dim)]">
           Everyone found so far, in one list — {visiblePeople.length} people at {peopleCompanyKeys.size} companies,
           plus {COMPANIES.length} target companies. The same list the job cards&rsquo; “Find people to email” button uses.
-          Name, title and LinkedIn only here; emails stay in the private sheet and Job Applications.
+          Email addresses appear here only after you enter the sync PIN in Settings; they are never in the public page code.
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div>
@@ -1007,7 +1022,7 @@ function CompaniesView({ ctx, jobs }: { ctx: CardCtx; jobs: Job[] }) {
               </div>
             ))}
             <button type="submit" className={btnPrimary}>Add contact</button>
-            <p className="text-xs font-semibold text-[var(--dim)]">Saved only on this phone. No email field here on purpose — emails stay in the private sheet.</p>
+            <p className="text-xs font-semibold text-[var(--dim)]">Saved only on this phone. If this person is already in the shared list, their email shows with the PIN sync.</p>
           </form>
         )}
       </div>
@@ -1046,25 +1061,25 @@ function CompaniesView({ ctx, jobs }: { ctx: CardCtx; jobs: Job[] }) {
               )}
               <ul className="mt-3 divide-y divide-[var(--border)]">
                 {g.people.map(p => {
-                  const m = ctx.state.contactMarks[p.linkedinUrl] ?? {};
+                  const markKey = p.linkedinUrl || nameCompanyKey(p.name, p.company);
+                  const m = ctx.state.contactMarks[markKey] ?? {};
                   return (
-                    <li key={p.linkedinUrl} className="py-2.5">
+                    <li key={markKey} className="py-2.5">
                       <p className="text-sm font-black">{p.name}
                         {m.emailed && <span className="ml-2 rounded-full bg-[#ddf4ff] px-2 py-0.5 text-[11px] font-black uppercase text-[#1899d6]">Emailed</span>}
                         {m.replied && <span className="ml-2 rounded-full bg-[#d7ffb8] px-2 py-0.5 text-[11px] font-black uppercase text-[#2f6b00]">Replied</span>}
                       </p>
                       <p className="text-sm font-semibold text-[var(--dim)]">{p.title}</p>
-                      <div className="mt-1.5 flex flex-wrap gap-2">
-                        <a href={p.linkedinUrl} target="_blank" rel="noreferrer" className={btnGhost} aria-label={`${p.name} on LinkedIn`}>
-                          <Linkedin size={15} /> LinkedIn
-                        </a>
-                        <button type="button" className={btnGhost} aria-pressed={Boolean(m.emailed)} onClick={() => mark(p.linkedinUrl, "emailed")}>
-                          <Mail size={15} aria-hidden="true" /> {m.emailed ? "Emailed" : "Mark emailed"}
-                        </button>
-                        <button type="button" className={btnGhost} aria-pressed={Boolean(m.replied)} onClick={() => mark(p.linkedinUrl, "replied")}>
-                          <Check size={15} aria-hidden="true" /> {m.replied ? "Replied" : "Mark replied"}
-                        </button>
-                      </div>
+                      {p.linkedinUrl && (
+                        <div className="mt-1.5 flex flex-wrap gap-2">
+                          <a href={p.linkedinUrl} target="_blank" rel="noreferrer" className={btnGhost} aria-label={`${p.name} on LinkedIn`}>
+                            <Linkedin size={15} /> LinkedIn
+                          </a>
+                        </div>
+                      )}
+                      <ContactEmail contact={p} person={ctx.person}
+                        localMark={m}
+                        onToggle={(field, value) => mark(markKey, field, value)} />
                     </li>
                   );
                 })}
@@ -1798,6 +1813,7 @@ export function JobsTab({ person, onPersonChange, themeMode, onThemeMode, onGoTr
     });
   };
   const refresh = async () => {
+    void fetchPeopleEmails(true);
     const data = await fetchSheet(true);
     applySheet(data);
     setLoading(false);
@@ -1807,6 +1823,7 @@ export function JobsTab({ person, onPersonChange, themeMode, onThemeMode, onGoTr
   };
   useEffect(() => {
     applySheet(cachedSheet());
+    void fetchPeopleEmails();
     void refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

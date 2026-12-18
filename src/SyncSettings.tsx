@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, CloudUpload, RefreshCw, Settings } from "lucide-react";
-import { fetchSheet, flushQueue, loadSyncConfig, saveSyncConfig, syncStatusText, useSyncStatus } from "./hubSync";
+import { fetchPeopleEmails, fetchSheet, flushQueue, loadSyncConfig, saveSyncConfig, syncStatusText, useSyncStatus } from "./hubSync";
 
 // Small sync settings section shown on the Jobs and LinkedIn tabs.
 // The shared-list web address is built in; enter the PIN once per phone.
@@ -17,11 +17,13 @@ export function SyncSettings({ onRefresh }: { onRefresh: () => void }) {
     saveSyncConfig({ url: url.trim(), pin: pin.trim() });
     setSavedNote("Sync settings saved on this phone.");
     await fetchSheet(true);
+    await fetchPeopleEmails(true);
     await flushQueue();
     onRefresh();
   };
   const refresh = async () => {
     await fetchSheet(true);
+    await fetchPeopleEmails(true);
     await flushQueue();
     onRefresh();
   };
@@ -46,7 +48,7 @@ export function SyncSettings({ onRefresh }: { onRefresh: () => void }) {
       </div>
       {!configured && !open && (
         <p className="mt-1 text-sm leading-relaxed text-[var(--dim)]">
-          The shared list is already connected. Enter the PIN once so your progress saves to it and matches on both phones.
+          The shared list is already connected. Enter the PIN once so your progress saves to it, matches on both phones, and contact email addresses appear here.
         </p>
       )}
       {open && (
@@ -62,7 +64,7 @@ export function SyncSettings({ onRefresh }: { onRefresh: () => void }) {
             <input id="sync-pin" aria-label="Sync PIN" type="password" value={pin} onChange={e => setPin(e.target.value)}
               placeholder="PIN" autoComplete="off"
               className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm outline-none" />
-            <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">Stored only on this phone. You only do this once per phone.</p>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--dim)]">Stored only on this phone. You only do this once per phone. Email addresses load only with this PIN and are removed from this phone if you clear it.</p>
           </div>
           <button type="button" aria-label="Save sync settings" onClick={() => void save()} className="btn-primary w-full">
             <Check size={16} /> Save sync settings

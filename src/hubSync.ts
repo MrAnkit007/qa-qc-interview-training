@@ -9,6 +9,10 @@ import type { PersonId } from "./hubShared";
 //        { pin, action: "progress",  person, linkedinUrl, status, date }
 //        { pin, action: "jobStatus", person, link, status, title?, ... }
 //        { pin, action: "addJob",    job: { title, company, location, link, ... } }
+//        { pin, action: "peopleEmails" } -> contact emails + marks (PIN-only;
+//          the GET above never returns emails, and emails are never bundled)
+//        { pin, action: "contactMark", person, linkedinUrl?/name+company,
+//          field: "emailed"|"replied", value, date }
 // Jobs come from the sheet's fetched-jobs database (already
 // relevance-gated, veg + non-veg stored, veg is a view filter).
 // Default URL is in hubConfig.ts; the PIN lives only on the phone
@@ -53,17 +57,29 @@ export type SheetCompany = {
   url?: string; location?: string; products?: string;
 };
 export type SheetData = { people: SheetPerson[]; jobs: SheetJob[]; companies: SheetCompany[] };
+export type PersonEmail = {
+  name: string; company: string; title: string; linkedinUrl: string;
+  email: string; emailFlag: string; wave?: string;
+  ankitEmailed: boolean; ankitEmailedDate: string;
+  ankitReplied: boolean; ankitRepliedDate: string;
+  priyaEmailed: boolean; priyaEmailedDate: string;
+  priyaReplied: boolean; priyaRepliedDate: string;
+};
 export type SyncPayload =
   | { action: "progress"; person: PersonId; linkedinUrl: string; status: "done" | "skipped" | ""; date: string }
   | { action: "jobStatus"; person: PersonId; link: string; status: string;
       title?: string; company?: string; location?: string; board?: string;
       postedDate?: string; salary?: string; vegLabel?: string;
       vetassessTier?: string; entryLevel?: string; agency?: string }
-  | { action: "addJob"; job: Record<string, string> };
+  | { action: "addJob"; job: Record<string, string> }
+  | { action: "contactMark"; person: PersonId; linkedinUrl: string;
+      name: string; company: string; field: "emailed" | "replied";
+      value: boolean; date: string };
 
 const CONFIG_KEY = "hub-sync-v1";
 const QUEUE_KEY = "hub-sync-queue-v1";
 const CACHE_KEY = "hub-sync-cache-v1";
+const EMAIL_CACHE_KEY = "hub-emails-v1";
 
 export function loadSyncConfig(): SyncConfig {
   try {
@@ -75,7 +91,12 @@ export function loadSyncConfig(): SyncConfig {
   }
 }
 export function saveSyncConfig(cfg: SyncConfig): void {
+  const old = loadSyncConfig();
   try { window.localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg)); } catch { /* keep in memory only */ }
+  // Emails were fetched under the old PIN/address: if either changed (or
+  // the PIN was removed), drop the cached emails immediately so they are
+  // never shown under a different or missing PIN.
+  if (old.pin !== cfg.pin || old.url !== cfg.url) clearPeopleEmails();
   notify();
 }
 export function syncConfigured(): boolean {
@@ -244,9 +265,154 @@ export function fetchSheet(force = false): Promise<SheetData | null> {
   return sheetPromise;
 }
 
+
+// ── PIN-only contact emails ──
+// Emails come only from the PIN-checked "peopleEmails" POST. They are
+// cached on this phone (hub-emails-v1) so the cards work offline, and
+// the cache is cleared whenever the PIN/address changes or is removed,
+// and when the script rejects the PIN. Nothing here is bundled or sent
+// anywhere except back to the same Apps Script endpoint.
+export type PeopleEmailsState = { people: PersonEmail[]; loaded: boolean };
+
+function sanitisePersonEmails(raw: unknown): PersonEmail[] {
+  if (!Array.isArray(raw)) return [];
+  const str = (v: unknown) => (v === undefined || v === null ? "" : String(v));
+  const bool = (v: unknown) => v === true || /^(yes|true|1|x)$/i.test(str(v).trim());
+  return raw
+    .filter((p): p is Record<string, unknown> => Boolean(p && typeof p === "object"))
+    .map((p): PersonEmail => ({
+      name: str(p.name), company: str(p.company), title: str(p.title),
+      linkedinUrl: str(p.linkedinUrl), email: str(p.email).trim(),
+      emailFlag: str(p.emailFlag), wave: str(p.wave),
+      ankitEmailed: bool(p.ankitEmailed), ankitEmailedDate: str(p.ankitEmailedDate),
+      ankitReplied: bool(p.ankitReplied), ankitRepliedDate: str(p.ankitRepliedDate),
+      priyaEmailed: bool(p.priyaEmailed), priyaEmailedDate: str(p.priyaEmailedDate),
+      priyaReplied: bool(p.priyaReplied), priyaRepliedDate: str(p.priyaRepliedDate),
+    }))
+    .filter(p => p.name || p.linkedinUrl);
+}
+
+function readEmailCache(): PersonEmail[] {
+  try {
+    if (!syncConfigured()) return [];
+    const raw = window.localStorage.getItem(EMAIL_CACHE_KEY);
+    return raw ? sanitisePersonEmails(JSON.parse(raw)) : [];
+  } catch { return []; }
+}
+
+let emailSnapshot: PeopleEmailsState = (() => {
+  const people = readEmailCache();
+  return { people, loaded: people.length > 0 };
+})();
+const emailListeners = new Set<() => void>();
+function setEmailSnapshot(people: PersonEmail[], loaded: boolean) {
+  emailSnapshot = { people, loaded };
+  for (const l of emailListeners) l();
+}
+export function usePeopleEmails(): PeopleEmailsState {
+  return useSyncExternalStore(
+    cb => { emailListeners.add(cb); return () => { emailListeners.delete(cb); }; },
+    () => emailSnapshot,
+    () => emailSnapshot,
+  );
+}
+export function clearPeopleEmails(): void {
+  try { window.localStorage.removeItem(EMAIL_CACHE_KEY); } catch { /* ignore */ }
+  emailPromise = null;
+  setEmailSnapshot([], false);
+}
+
+const normKey = (v: string) => v.trim().toLowerCase().replace(/\/+$/, "");
+export function nameCompanyKey(name: string, company: string): string {
+  return `${normKey(name)}|${normKey(company)}`;
+}
+/** Lookup by LinkedIn URL first, then name+company (general contacts). */
+export function findPersonEmail(
+  people: PersonEmail[],
+  contact: { name: string; company: string; linkedinUrl?: string },
+): PersonEmail | null {
+  const url = normKey(contact.linkedinUrl ?? "");
+  if (url) {
+    const byUrl = people.find(p => normKey(p.linkedinUrl) === url);
+    if (byUrl) return byUrl;
+  }
+  const key = nameCompanyKey(contact.name, contact.company);
+  return people.find(p => nameCompanyKey(p.name, p.company) === key) ?? null;
+}
+
+let emailPromise: Promise<PersonEmail[]> | null = null;
+/** Fetch emails with the PIN. No PIN configured -> clears and returns []. */
+export function fetchPeopleEmails(force = false): Promise<PersonEmail[]> {
+  const cfg = loadSyncConfig();
+  if (!cfg.url || !cfg.pin) { clearPeopleEmails(); return Promise.resolve([]); }
+  if (emailPromise && !force) return emailPromise;
+  emailPromise = (async () => {
+    try {
+      const res = await fetch(cfg.url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ pin: cfg.pin, action: "peopleEmails" }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string; people?: unknown };
+      if (!data || data.ok !== true) {
+        // Wrong PIN: never keep showing emails fetched under another PIN.
+        if (data && data.error === "unauthorised") clearPeopleEmails();
+        return emailSnapshot.people;
+      }
+      const people = sanitisePersonEmails(data.people);
+      try { window.localStorage.setItem(EMAIL_CACHE_KEY, JSON.stringify(people)); } catch { /* cache is best-effort */ }
+      setEmailSnapshot(people, true);
+      return people;
+    } catch {
+      return emailSnapshot.people; // offline: cached copy still works
+    } finally {
+      emailPromise = null;
+    }
+  })();
+  return emailPromise;
+}
+
+/**
+ * Optimistically update one emailed/replied mark on this phone and queue
+ * the PIN-checked contactMark write (payload stored without the PIN).
+ */
+export function toggleContactMark(
+  contact: { name: string; company: string; linkedinUrl?: string },
+  person: PersonId,
+  field: "emailed" | "replied",
+  value: boolean,
+  date: string,
+): void {
+  const people = emailSnapshot.people.map(p => {
+    const match = findPersonEmail([p], contact) === p;
+    if (!match) return p;
+    const next = { ...p };
+    if (person === "ankit" && field === "emailed") { next.ankitEmailed = value; next.ankitEmailedDate = value ? date : ""; }
+    if (person === "ankit" && field === "replied") { next.ankitReplied = value; next.ankitRepliedDate = value ? date : ""; }
+    if (person === "priya" && field === "emailed") { next.priyaEmailed = value; next.priyaEmailedDate = value ? date : ""; }
+    if (person === "priya" && field === "replied") { next.priyaReplied = value; next.priyaRepliedDate = value ? date : ""; }
+    return next;
+  });
+  if (emailSnapshot.loaded) {
+    try { window.localStorage.setItem(EMAIL_CACHE_KEY, JSON.stringify(people)); } catch { /* ignore */ }
+    setEmailSnapshot(people, true);
+  }
+  enqueueSync({
+    action: "contactMark", person,
+    linkedinUrl: contact.linkedinUrl ?? "",
+    name: contact.name, company: contact.company,
+    field, value, date: value ? date : "",
+  });
+}
+
 /** Call once at app start: retry the queue now and whenever back online. */
 export function initSync(): void {
-  if (!syncConfigured()) { setStatus("not-configured"); return; }
+  if (!syncConfigured()) {
+    setStatus("not-configured");
+    clearPeopleEmails(); // no PIN on this phone: no cached emails either
+    return;
+  }
   void flushQueue();
-  window.addEventListener("online", () => { void flushQueue(); });
+  void fetchPeopleEmails();
+  window.addEventListener("online", () => { void flushQueue(); void fetchPeopleEmails(true); });
 }

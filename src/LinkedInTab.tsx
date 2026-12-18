@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Building2, Check, Download, ExternalLink, Flame, PartyPopper, RotateCcw, Search, SkipForward, Sparkles, Target, Undo2, Upload } from "lucide-react";
 import peopleData from "./people.json";
 import { PersonPicker, ProgressBar, loadJson, saveJson, todayKey, type PersonId } from "./hubShared";
-import { cachedSheet, enqueueSync, fetchSheet, type SheetPerson } from "./hubSync";
+import { cachedSheet, enqueueSync, fetchPeopleEmails, fetchSheet, type SheetPerson } from "./hubSync";
+import { ContactEmail, type ContactMarkState } from "./ContactEmail";
 import { SyncSettings } from "./SyncSettings";
 
 type Person = { name: string; company: string; title: string; linkedinUrl: string; wave?: number | string; priority?: number | string };
@@ -52,6 +53,17 @@ export function LinkedInTab({ person, onPersonChange }: { person: PersonId; onPe
     priya: loadJson(keyFor("priya"), emptyState()),
   }));
   const [companySearch, setCompanySearch] = useState("");
+  // Emailed/replied marks for the current-person card, per person. The
+  // sheet copy (via PIN sync) is the shared one; this is the phone copy.
+  const [contactMarks, setContactMarks] = useState<Record<PersonId, Record<string, ContactMarkState>>>(() => ({
+    ankit: loadJson("hub-contact-marks-v1-ankit", {} as Record<string, ContactMarkState>),
+    priya: loadJson("hub-contact-marks-v1-priya", {} as Record<string, ContactMarkState>),
+  }));
+  const setContactMark = (url: string, field: "emailed" | "replied", value: boolean) => {
+    const next = { ...contactMarks[person], [url]: { ...contactMarks[person][url], [field]: value } };
+    saveJson(`hub-contact-marks-v1-${person}`, next);
+    setContactMarks(prev => ({ ...prev, [person]: next }));
+  };
   const [message, setMessage] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -118,6 +130,7 @@ export function LinkedInTab({ person, onPersonChange }: { person: PersonId; onPe
     const cached = cachedSheet();
     if (cached) applySheet(cached.people);
     void fetchSheet().then(data => { if (data) applySheet(data.people); });
+    void fetchPeopleEmails();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -281,6 +294,12 @@ export function LinkedInTab({ person, onPersonChange }: { person: PersonId; onPe
               <SkipForward size={18} /> Skip
             </button>
           </div>
+          <div className="mt-4 border-t-2 border-dashed border-[var(--border)] pt-3">
+            <p className="text-xs font-black uppercase tracking-wide text-[var(--dim)]">Email this person</p>
+            <ContactEmail contact={current} person={person}
+              localMark={contactMarks[person][current.linkedinUrl]}
+              onToggle={(field, value) => setContactMark(current.linkedinUrl, field, value)} />
+          </div>
         </article>
       ) : (
         <section aria-label="LinkedIn list complete" className="anim-card rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 text-center">
@@ -305,7 +324,7 @@ export function LinkedInTab({ person, onPersonChange }: { person: PersonId; onPe
         <Undo2 size={16} /> Back / Undo last action
       </button>
 
-      <SyncSettings onRefresh={() => { seededRef.current = false; void fetchSheet(true).then(d => { if (d) applySheet(d.people); }); }} />
+      <SyncSettings onRefresh={() => { seededRef.current = false; void fetchSheet(true).then(d => { if (d) applySheet(d.people); }); void fetchPeopleEmails(true); }} />
 
       <section aria-label="Move progress between phones" className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
         <h2 className="font-display text-sm font-bold">Move progress to another phone</h2>
