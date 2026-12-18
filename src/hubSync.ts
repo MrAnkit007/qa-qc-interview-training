@@ -272,7 +272,7 @@ export function fetchSheet(force = false): Promise<SheetData | null> {
 // the cache is cleared whenever the PIN/address changes or is removed,
 // and when the script rejects the PIN. Nothing here is bundled or sent
 // anywhere except back to the same Apps Script endpoint.
-export type PeopleEmailsState = { people: PersonEmail[]; loaded: boolean };
+export type PeopleEmailsState = { people: PersonEmail[]; loaded: boolean; unavailable: boolean };
 
 function sanitisePersonEmails(raw: unknown): PersonEmail[] {
   if (!Array.isArray(raw)) return [];
@@ -302,11 +302,11 @@ function readEmailCache(): PersonEmail[] {
 
 let emailSnapshot: PeopleEmailsState = (() => {
   const people = readEmailCache();
-  return { people, loaded: people.length > 0 };
+  return { people, loaded: people.length > 0, unavailable: false };
 })();
 const emailListeners = new Set<() => void>();
-function setEmailSnapshot(people: PersonEmail[], loaded: boolean) {
-  emailSnapshot = { people, loaded };
+function setEmailSnapshot(people: PersonEmail[], loaded: boolean, unavailable = false) {
+  emailSnapshot = { people, loaded, unavailable };
   for (const l of emailListeners) l();
 }
 export function usePeopleEmails(): PeopleEmailsState {
@@ -357,6 +357,10 @@ export function fetchPeopleEmails(force = false): Promise<PersonEmail[]> {
       if (!data || data.ok !== true) {
         // Wrong PIN: never keep showing emails fetched under another PIN.
         if (data && data.error === "unauthorised") clearPeopleEmails();
+        // Old Apps Script without peopleEmails: say so, do not spin.
+        else if (data && data.error === "unknown action") {
+          setEmailSnapshot(emailSnapshot.people, emailSnapshot.loaded, true);
+        }
         return emailSnapshot.people;
       }
       const people = sanitisePersonEmails(data.people);

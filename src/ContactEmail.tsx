@@ -27,7 +27,7 @@ export function ContactEmail({ contact, person, localMark, onToggle }: {
   localMark?: ContactMarkState;
   onToggle?: (field: "emailed" | "replied", value: boolean) => void;
 }) {
-  const { people, loaded } = usePeopleEmails();
+  const { people, loaded, unavailable } = usePeopleEmails();
   const { configured } = useSyncStatus();
   const [copied, setCopied] = useState(false);
   const found = configured ? findPersonEmail(people, contact) : null;
@@ -78,9 +78,11 @@ export function ContactEmail({ contact, person, localMark, onToggle }: {
         <p className="text-xs font-semibold leading-relaxed text-[var(--dim)]">
           {!configured
             ? "Enter the sync PIN in Settings to see email addresses here."
-            : loaded
-              ? "No email saved for this person yet."
-              : "Loading email addresses with your PIN…"}
+            : unavailable
+              ? "Email sync is not live yet — addresses appear after the shared-list update is deployed."
+              : loaded
+                ? "No email saved for this person yet."
+                : "Loading email addresses with your PIN…"}
         </p>
       )}
       <div className="mt-2 flex flex-wrap gap-2">
